@@ -1,0 +1,108 @@
+# Sistem Keuangan Artha Safety Indonesia
+
+Aplikasi web keuangan internal: kas & arus kas, perpindahan dana, COA, batch pelatihan, peserta & pembayaran (bukti PDF), invoice & kuitansi otomatis, piutang, utang vendor, pengajuan dana dengan persetujuan Direktur, persediaan, komisi & referral, RAB, margin, neraca & laba rugi, tutup buku, serta cadangan data.
+
+- **Teknologi:** PHP 8.0+ dan MySQL/MariaDB. Tidak perlu Node.js, Composer, atau terminal.
+- **Berkas siap pasang:** `dist/keuangan-artha.zip`
+- **Kode sumber:** folder `app/`
+- **Prototipe yang disetujui:** `docs/prototipe.html`
+
+---
+
+## Cara memasang di Hostinger
+
+### 1. Siapkan PHP
+hPanel → **Websites** → **Manage** → **Advanced → PHP Configuration**
+- Pilih **PHP 8.2** (8.1 atau 8.3 juga bisa).
+- Di tab **PHP Extensions**, pastikan `pdo_mysql`, `mbstring`, dan `zip` tercentang. Biasanya sudah aktif.
+
+### 2. Buat database
+hPanel → **Databases** → **Management**
+- Isi nama database, nama pengguna, dan password, lalu klik **Create**.
+- Catat ketiganya. Hostinger menambahkan awalan, misalnya `u123456789_keuangan`.
+
+### 3. Upload aplikasi
+Disarankan memakai **subdomain**, misalnya `keuangan.domainmu.com`:
+hPanel → **Domains → Subdomains**. Foldernya biasanya `public_html/keuangan`.
+
+hPanel → **Files** → **File Manager**:
+1. Buka folder tujuan (subdomain atau `public_html`).
+2. Klik **Upload** dan pilih `keuangan-artha.zip`.
+3. Klik kanan berkas zip → **Extract**, lalu ekstrak ke folder yang sama.
+4. Pastikan `index.php`, `api.php`, `install.php`, serta folder `assets`, `lib`, dan `storage` langsung berada di folder tujuan, **bukan** di dalam subfolder lagi.
+5. Hapus berkas zip-nya.
+
+### 4. Jalankan instalasi
+Buka `https://keuangan.domainmu.com/install.php`, lalu isi:
+- data database dari langkah 2 (host biasanya `localhost`),
+- nama perusahaan, kota, dan alamat,
+- **tanggal mulai pakai sistem** (misalnya `2027-01-01`),
+- akun **Direktur** pertama (email dan password).
+
+Klik **Pasang aplikasi**. Tabel database dan akun Direktur dibuat otomatis.
+
+### 5. Amankan
+- **Hapus `install.php`** lewat File Manager.
+- hPanel → **Security → SSL**: pastikan SSL aktif dan **Force HTTPS** menyala.
+
+### 6. Mulai pakai (masuk sebagai Direktur)
+1. **Pengaturan** → isi profil perusahaan: NPWP, rekening untuk invoice.
+2. **Kelola Kas** → tambahkan semua kas dan rekening beserta saldo awalnya.
+3. **Pengaturan → Saldo awal** → isi modal, utang pajak, dan saldo lain per tanggal mulai.
+4. **Neraca & Laba Rugi → Aset Tetap** → isi aset tetap dan akumulasi penyusutan.
+5. **Pengguna & Akses** → tambahkan akun General Manager dan Admin Keuangan. Sistem menampilkan password sementara sekali, dan pengguna wajib menggantinya saat login pertama.
+6. Setiap pengguna mengisi tanda tangannya di **Pengguna & Akses → Akun saya**.
+
+---
+
+## Memperbarui aplikasi
+1. **Unduh cadangan** dulu: Pengaturan → Cadangan data.
+2. Upload zip versi baru, lalu ekstrak dan timpa berkas lama.
+3. Zip pembaruan **tidak** berisi `config.php` dan isi `storage/`, jadi data dan bukti transfer tidak tertimpa.
+
+## Cadangan data
+- Semua data dan bukti PDF tersimpan di hosting: database dan folder `storage/uploads`.
+- **Pengaturan → Cadangan data → Unduh cadangan sekarang** menghasilkan satu berkas zip berisi semua data dan bukti. Lakukan minimal sebulan sekali, lalu simpan di tempat lain.
+- **Pulihkan dari cadangan** (khusus Direktur) mengganti semua data dengan isi berkas cadangan.
+- Pencadangan otomatis ke Google Drive direncanakan di versi berikutnya.
+
+## Hak akses
+
+| | Direktur | General Manager | Admin Keuangan |
+|---|:-:|:-:|:-:|
+| Lihat semua menu & laporan | ✓ | ✓ | ✓ |
+| Catat transaksi, pembayaran, invoice, kuitansi, utang, komisi | – | – | ✓ |
+| Buat batch, daftarkan peserta, ajukan dana | ✓ | ✓ | ✓ |
+| Setujui / tolak pengajuan dana (termasuk refund & komisi) | ✓ | – | – |
+| Cairkan dana | – | – | ✓ |
+| Kelola kas, COA, aset, saldo awal | ✓ | – | ✓ |
+| Tutup buku & buka kunci | ✓ | – | – |
+| Kelola pengguna, profil perusahaan, pulihkan cadangan | ✓ | – | – |
+
+Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
+
+## Cara kerja pembukuan
+Setiap kejadian otomatis menjadi jurnal debit/kredit, sehingga neraca dan laba rugi selalu konsisten:
+- **Pendaftaran peserta / invoice:** piutang ↔ pendapatan diterima dimuka.
+- **Pembayaran:** kas ↔ piutang. PPh 23 masuk *PPh 23 Dibayar Dimuka* saat tagihan lunas.
+- **Pendapatan batch** diakui per hari pelatihan. **Biaya batch** (transaksi atau pengajuan berkode batch, pemakaian persediaan, komisi, utang vendor) ikut diakui di hari yang sama.
+- **Pembelian persediaan** masuk aset, lalu menjadi biaya saat dipakai batch (harga rata-rata).
+- **Pembatalan:** sisa tagihan dibatalkan, refund menjadi *Utang Refund Peserta* sampai dicairkan, dan uang yang hangus menjadi *Pendapatan Pembatalan*.
+- **Penyusutan** dihitung otomatis setiap akhir bulan dari daftar aset tetap.
+- **Tutup buku:** transaksi bertanggal sampai tanggal kunci ditolak server.
+
+## Struktur folder
+```
+app/
+  index.php        halaman aplikasi
+  api.php          semua permintaan data (login, simpan, upload, cadangan)
+  install.php      wizard instalasi (hapus setelah dipakai)
+  lib/             kode server (tertutup dari akses langsung)
+  storage/         bukti transfer, sesi login (tertutup dari akses langsung)
+  assets/          tampilan (app.js, app.css, logo, pembaca Excel)
+```
+
+## Rencana berikutnya
+- Impor data dari Kledo: menunggu contoh berkas ekspor dari Kledo.
+- Pencadangan otomatis ke Google Drive.
+- Kolom koreksi fiskal untuk SPT Tahunan.

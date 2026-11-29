@@ -1,0 +1,7 @@
+app/config.php
+app/storage/install.lock
+app/storage/sessions/
+app/storage/uploads/*
+!app/storage/uploads/.keep
+app/storage/backups/*
+!app/storage/backups/.keep

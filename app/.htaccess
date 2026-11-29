@@ -1,0 +1,24 @@
+# Keamanan: tutup akses langsung ke berkas sistem
+Options -Indexes
+DirectoryIndex index.php
+
+<FilesMatch "^(config\.php|.*\.sql|.*\.lock|.*\.md)$">
+  Require all denied
+</FilesMatch>
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+  RewriteRule ^(lib|storage)(/|$) - [F,L]
+</IfModule>
+
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "same-origin"
+</IfModule>
+
+# Batas upload bukti transfer
+<IfModule mod_php.c>
+  php_value upload_max_filesize 8M
+  php_value post_max_size 12M
+</IfModule>
