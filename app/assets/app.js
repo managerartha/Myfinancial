@@ -1867,14 +1867,20 @@ async function rabPdf(){
  const W=doc.internal.pageSize.getWidth(),M=15,f=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(n)).toLocaleString('id-ID'),pc=v=>String(v).replace('.',',')+'%';
  const blue=[11,111,191],ink=[16,35,58],mut=[91,110,130];
  try{doc.addImage(await imgData('assets/logo-dark.png'),'PNG',M,12,58,8.6)}catch(e){}
- doc.setFontSize(8.5);doc.setTextColor(...mut);doc.text([P.nama||'',P.alamat||'',P.npwp?'NPWP '+P.npwp:''].filter(Boolean),W-M,13,{align:'right'});
- doc.setDrawColor(...blue);doc.setLineWidth(0.6);doc.line(M,25,W-M,25);
- doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...blue);doc.text('RENCANA ANGGARAN BIAYA (RAB)',M,33);
- doc.setFontSize(12);doc.setTextColor(...ink);doc.text(String(RAB.nama||'Tanpa nama'),M,40);
+ /* kop: teks perusahaan di kolom kanan selebar tetap, dipecah per baris supaya tidak menabrak logo */
+ const hdrW=W-2*M-64,lh=3.7;let hl=[];doc.setFontSize(8.5);
+ doc.setFont('helvetica','bold');const nm=doc.splitTextToSize(String(P.nama||''),hdrW);doc.setFont('helvetica','normal');
+ [P.alamat,P.npwp?'NPWP '+P.npwp:'',[P.telepon?'Telp '+P.telepon:'',P.email||''].filter(Boolean).join(' · ')].filter(Boolean).forEach(t=>{hl=hl.concat(doc.splitTextToSize(String(t),hdrW))});
+ let hy=13;doc.setTextColor(...ink);doc.setFont('helvetica','bold');nm.forEach(t=>{doc.text(t,W-M,hy,{align:'right'});hy+=lh});
+ doc.setFont('helvetica','normal');doc.setTextColor(...mut);hl.forEach(t=>{doc.text(t,W-M,hy,{align:'right'});hy+=lh});
+ const dy=Math.max(0,hy-lh+4-25);
+ doc.setDrawColor(...blue);doc.setLineWidth(0.6);doc.line(M,25+dy,W-M,25+dy);
+ doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...blue);doc.text('RENCANA ANGGARAN BIAYA (RAB)',M,33+dy);
+ doc.setFontSize(12);doc.setTextColor(...ink);doc.text(doc.splitTextToSize(String(RAB.nama||'Tanpa nama'),W-2*M)[0],M,40+dy);
  doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...mut);
  const info=[['Target peserta',RAB.peserta+' orang'],['Harga per peserta',f(RAB.harga)],['Proyeksi omzet',f(N.pend)],['Tanggal',tgF(today)]];
- info.forEach(([k,v],i)=>{const x=M+(i%2)*((W-2*M)/2),y=47+Math.floor(i/2)*6;doc.setTextColor(...mut);doc.text(k,x,y);doc.setTextColor(...ink);doc.text(String(v),x+36,y)});
- doc.autoTable({startY:61,margin:{left:M,right:M},head:[['No','Item biaya','Kategori','Qty','Satuan','Frek.','Harga satuan','Jumlah']],
+ info.forEach(([k,v],i)=>{const x=M+(i%2)*((W-2*M)/2),y=47+dy+Math.floor(i/2)*6;doc.setTextColor(...mut);doc.text(k,x,y);doc.setTextColor(...ink);doc.text(String(v),x+36,y)});
+ doc.autoTable({startY:61+dy,margin:{left:M,right:M},head:[['No','Item biaya','Kategori','Qty','Satuan','Frek.','Harga satuan','Jumlah']],
   body:RAB.rows.map((r,i)=>[i+1,r[0],katName(r[1]),qtyOf(r),r[3],r[4],f(r[5]),f(qtyOf(r)*(+r[4]||0)*(+r[5]||0))]),
   foot:[[{content:'Total biaya pelatihan',colSpan:7,styles:{halign:'right'}},f(N.biaya)]],
   styles:{fontSize:8.5,cellPadding:1.8,textColor:ink,lineColor:[216,227,238],lineWidth:0.1},headStyles:{fillColor:[234,243,251],textColor:ink,fontStyle:'bold'},footStyles:{fillColor:[245,249,254],textColor:ink,fontStyle:'bold'},
