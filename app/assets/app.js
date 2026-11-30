@@ -1827,7 +1827,7 @@ VIEWS.rab=()=>{const own=RABT.find(x=>x.id===rabSel);
   </div>
   ${own?`<p class="mut" style="font-size:12.5px;margin:8px 0 0">Template "${esc(own.nama)}" disimpan ${esc(own.by||'')} pada ${tg(own.tgl||today)}${own.ubah?', terakhir diubah '+tg(own.ubah):''}.</p>`:''}
   <p class="mut" style="font-size:12.5px;margin:8px 0 0">Yang disimpan: daftar biaya, target peserta, harga, persentase pajak, dan fee marketing. Template bisa dipakai semua pengguna.</p></div>
- <div class="card"><h2>Langkah berikutnya</h2><div class="row"><button class="btn pri" onclick="rabToPd()">Ajukan dana dari RAB ini</button><span class="mut" style="font-size:12.5px">Membuat pengajuan dana sebesar total biaya, menunggu persetujuan Direktur.</span></div></div>`};
+ <div class="card"><h2>Simpan & ajukan</h2><div class="row"><button class="btn" onclick="rabPdf()">Unduh PDF</button><button class="btn pri" onclick="rabToPd()">Ajukan dana dari RAB ini</button><span class="mut" style="font-size:12.5px">Unduh PDF untuk arsip RAB. Ajukan dana membuat pengajuan sebesar total biaya, menunggu persetujuan Direktur.</span></div></div>`};
 function rabCalc(){RAB.rows.forEach((r,i)=>{const c=$('r-row-'+i);if(c)c.textContent=nn((+r[2]||0)*(+r[4]||0)*(+r[5]||0))});
  const N=rabNum();if(!$('r-tot'))return;$('r-tot').innerHTML='<b>'+rp(N.biaya)+'</b>';
  $('r-sum').innerHTML=`<div class="card kpi"><span class="l">Proyeksi pendapatan (omzet)</span><span class="v">${rp(N.pend)}</span><span class="d">${RAB.peserta} × ${rp(RAB.harga)}</span></div>
@@ -1856,5 +1856,42 @@ function rabToPd(){const N=rabNum(),no=pdNo();
 function firstView(){for(const [,items] of MENU)for(const [id] of items)if(can(id))return id;return 'dashboard'}
 function cur(){const h=location.hash.slice(1);return TITLES[h]&&can(h)?h:firstView()}
 function gmTrimPengguna(){if(ROLE!=='General Manager')return;document.querySelectorAll('#view > .card').forEach(c=>c.remove());const sp=document.querySelector('#view .split');if(sp&&sp.children[1])sp.children[1].remove()}
+
+
+/* ---------- Unduh RAB sebagai PDF ---------- */
+async function imgData(src){const r=await fetch(src);const b=await r.blob();return await new Promise(res=>{const f=new FileReader();f.onload=()=>res(f.result);f.readAsDataURL(b)})}
+async function rabPdf(){
+ if(!window.jspdf||!window.jspdf.jsPDF){toast('Pembuat PDF belum termuat. Muat ulang halaman lalu coba lagi.');return}
+ const N=rabNum(),P=SET.perusahaan||{},me=meUser()||{},{jsPDF}=window.jspdf,doc=new jsPDF({unit:'mm',format:'a4'});
+ const W=doc.internal.pageSize.getWidth(),M=15,f=n=>(n<0?'-':'')+'Rp '+Math.abs(Math.round(n)).toLocaleString('id-ID'),pc=v=>String(v).replace('.',',')+'%';
+ const blue=[11,111,191],ink=[16,35,58],mut=[91,110,130];
+ try{doc.addImage(await imgData('assets/logo-dark.png'),'PNG',M,12,58,8.6)}catch(e){}
+ doc.setFontSize(8.5);doc.setTextColor(...mut);doc.text([P.nama||'',P.alamat||'',P.npwp?'NPWP '+P.npwp:''].filter(Boolean),W-M,13,{align:'right'});
+ doc.setDrawColor(...blue);doc.setLineWidth(0.6);doc.line(M,25,W-M,25);
+ doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...blue);doc.text('RENCANA ANGGARAN BIAYA (RAB)',M,33);
+ doc.setFontSize(12);doc.setTextColor(...ink);doc.text(String(RAB.nama||'Tanpa nama'),M,40);
+ doc.setFont('helvetica','normal');doc.setFontSize(9.5);doc.setTextColor(...mut);
+ const info=[['Target peserta',RAB.peserta+' orang'],['Harga per peserta',f(RAB.harga)],['Proyeksi omzet',f(N.pend)],['Tanggal',tgF(today)]];
+ info.forEach(([k,v],i)=>{const x=M+(i%2)*((W-2*M)/2),y=47+Math.floor(i/2)*6;doc.setTextColor(...mut);doc.text(k,x,y);doc.setTextColor(...ink);doc.text(String(v),x+36,y)});
+ doc.autoTable({startY:61,margin:{left:M,right:M},head:[['No','Item biaya','Kategori','Qty','Satuan','Frek.','Harga satuan','Jumlah']],
+  body:RAB.rows.map((r,i)=>[i+1,r[0],(BKAT[r[1]]||['',r[1]])[1],r[2],r[3],r[4],f(r[5]),f((+r[2]||0)*(+r[4]||0)*(+r[5]||0))]),
+  foot:[[{content:'Total biaya pelatihan',colSpan:7,styles:{halign:'right'}},f(N.biaya)]],
+  styles:{fontSize:8.5,cellPadding:1.8,textColor:ink,lineColor:[216,227,238],lineWidth:0.1},headStyles:{fillColor:[234,243,251],textColor:ink,fontStyle:'bold'},footStyles:{fillColor:[245,249,254],textColor:ink,fontStyle:'bold'},
+  columnStyles:{0:{halign:'center',cellWidth:9},3:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},didParseCell:d=>{if(d.section==='head'&&[3,5,6,7].includes(d.column.index))d.cell.styles.halign='right'}});
+ const calc=[['Proyeksi pendapatan (omzet)',f(N.pend),1],['Total biaya pelatihan',f(-N.biaya)]];
+ if(RAB.on21)calc.push(['PPh 21 narasumber '+pc(RAB.p21)+' x omzet',f(-N.pph21)]);
+ if(RAB.on23)calc.push(['PPh 23 '+pc(RAB.p23)+' x omzet',f(-N.pph23)]);
+ calc.push(['Profit setelah pajak',f(N.profit),1]);
+ calc.push((+RAB.fee||0)?['Fee marketing '+pc(RAB.fee)+' x profit',f(-N.fee)]:['Tanpa fee marketing',f(0)]);
+ calc.push(['Laba bersih',f(N.bersih),2],['Margin laba bersih',pct(N.bersih,N.pend)],['Titik impas',N.bep+' peserta']);
+ doc.autoTable({startY:doc.lastAutoTable.finalY+7,margin:{left:M,right:M},head:[[{content:'Rincian perhitungan',colSpan:2}]],body:calc.map(r=>[r[0],r[1]]),
+  styles:{fontSize:9,cellPadding:1.8,textColor:ink,lineColor:[216,227,238],lineWidth:0.1},headStyles:{fillColor:[234,243,251],textColor:ink,fontStyle:'bold'},columnStyles:{1:{halign:'right',cellWidth:50}},
+  didParseCell:d=>{if(d.section!=='body')return;const t=calc[d.row.index][2];if(t){d.cell.styles.fontStyle='bold';if(t===2){d.cell.styles.fillColor=[224,240,255]}}}});
+ let y=doc.lastAutoTable.finalY+12;if(y>245){doc.addPage();y=25}
+ doc.setFontSize(9.5);doc.setTextColor(...ink);const sx=W-M-60;doc.text((P.kota||'Jakarta')+', '+tgF(today),sx+30,y,{align:'center'});doc.text('Disusun oleh,',sx+30,y+5,{align:'center'});
+ if(me.ttd&&/^data:image\/(png|jpeg)/.test(me.ttd)){try{doc.addImage(me.ttd,me.ttd.includes('jpeg')?'JPEG':'PNG',sx+12,y+7,36,16)}catch(e){}}
+ doc.setFont('helvetica','bold');doc.text(me.nama||'',sx+30,y+28,{align:'center'});doc.setFont('helvetica','normal');doc.setTextColor(...mut);doc.text(me.peran||'',sx+30,y+33,{align:'center'});
+ const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(7.5);doc.setTextColor(...mut);doc.text('RAB '+(RAB.nama||'')+' · dibuat '+tgF(today)+' · halaman '+i+' dari '+n,W/2,290,{align:'center'})}
+ doc.save('RAB '+String(RAB.nama||'pelatihan').replace(/[\\/:*?"<>|]+/g,'-')+' '+today+'.pdf');audit('Mengunduh PDF RAB '+(RAB.nama||''));toast('PDF RAB diunduh.')}
 
 boot();

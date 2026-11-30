@@ -90,6 +90,7 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 - **Fee marketing** = persentase (misalnya 10% atau 15%, atau dikosongkan untuk tanpa fee) × profit setelah pajak.
 - **Laba bersih** = profit setelah pajak − fee marketing. Titik impas ikut memperhitungkan pajak.
 - RAB bisa **disimpan sebagai template** dan dipakai lagi oleh semua pengguna.
+- Tombol **Unduh PDF** menyimpan RAB lengkap (kop perusahaan, rincian biaya, pajak, fee, laba bersih, dan tanda tangan penyusun) sebagai berkas PDF.
 
 ## Cara kerja pembukuan
 Setiap kejadian otomatis menjadi jurnal debit/kredit, sehingga neraca dan laba rugi selalu konsisten:

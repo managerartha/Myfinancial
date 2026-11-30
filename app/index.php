@@ -44,6 +44,8 @@ $v = (string)@filemtime(__DIR__ . '/assets/app.js');
 <div class="toast" id="toast" hidden></div>
 <div class="boot" id="boot">Memuat…</div>
 <script src="assets/xlsx.full.min.js" defer></script>
+<script src="assets/jspdf.umd.min.js" defer></script>
+<script src="assets/jspdf.plugin.autotable.min.js" defer></script>
 <script src="assets/app.js?v=<?= $v ?>" defer></script>
 </body>
 </html>
