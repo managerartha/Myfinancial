@@ -218,3 +218,17 @@ img{max-width:100%}
 }
 
 .rab-t th,.rab-t td{padding-left:8px;padding-right:8px}
+
+/* ---- perbaikan tampilan Safari di iPhone ---- */
+/* kolom tanggal di iOS tidak mau mengecil, sehingga halaman melebar dan Safari memperkecil seluruh tampilan */
+input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;width:100%;min-height:36px;background:var(--surface);color:var(--ink)}
+input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type="date"]::-webkit-calendar-picker-indicator{opacity:.6}
+/* pengaman: halaman tidak pernah melebar ke samping; tabel lebar tetap bisa digeser di kotaknya sendiri */
+html,body{max-width:100%;overflow-x:hidden}
+.main,.content,.card,.field,.form>*{min-width:0}
+@media (max-width:860px){
+  /* huruf 16px di kolom isian supaya Safari tidak memperbesar halaman saat kolom diketuk */
+  input,select,textarea{font-size:16px}
+  .btn{font-size:14px}
+}

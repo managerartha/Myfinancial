@@ -4,7 +4,7 @@ declare(strict_types=1);
 if (!is_file(__DIR__ . '/config.php')) { header('Location: install.php'); exit; }
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: same-origin');
-$v = (string)@filemtime(__DIR__ . '/assets/app.js');
+$v = (string)max(@filemtime(__DIR__ . '/assets/app.js'), @filemtime(__DIR__ . '/assets/app.css'));
 ?><!doctype html>
 <html lang="id">
 <head>
