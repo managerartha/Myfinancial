@@ -1789,9 +1789,9 @@ function rabNorm(r){return {...RAB_DEF,...JSON.parse(JSON.stringify(r))}}
 RAB=rabNorm(RAB);
 function rabLoad(v){rabSel=v;rabDelAsk=false;const t=RAB_TPL[v]||RABT.find(x=>x.id===v);if(!t)return;RAB=rabNorm({nama:t.nama,peserta:t.peserta,harga:t.harga,rows:t.rows,on21:t.on21,p21:t.p21,on23:t.on23,p23:t.p23,fee:t.fee});render()}
 function rabNum(){const biaya=RAB.rows.reduce((s,r)=>s+qtyOf(r)*(+r[4]||0)*(+r[5]||0),0),pend=(+RAB.peserta||0)*(+RAB.harga||0);
- const t21=RAB.on21?(+RAB.p21||0)/100:0,t23=RAB.on23?(+RAB.p23||0)/100:0,pph21=Math.round(pend*t21),pph23=Math.round(pend*t23);
- const profit=pend-biaya-pph21-pph23,fee=profit>0?Math.round(profit*(+RAB.fee||0)/100):0,bersih=profit-fee,netPer=(+RAB.harga||0)*(1-t21-t23);
- return {biaya,pend,pph21,pph23,pajak:pph21+pph23,profit,fee,bersih,bep:netPer>0?Math.ceil(biaya/netPer):0}}
+ const t21=RAB.on21?(+RAB.p21||0)/100:0,t23=RAB.on23?(+RAB.p23||0)/100:0,honor=RAB.rows.filter(r=>isHonor(r[1])).reduce((s,r)=>s+qtyOf(r)*(+r[4]||0)*(+r[5]||0),0),pph21=Math.round(honor*t21),pph23=Math.round(pend*t23);
+ const profit=pend-biaya-pph21-pph23,fee=profit>0?Math.round(profit*(+RAB.fee||0)/100):0,bersih=profit-fee,netPer=(+RAB.harga||0)*(1-t23);
+ return {biaya,pend,honor,pph21,pph23,pajak:pph21+pph23,profit,fee,bersih,bep:netPer>0?Math.ceil((biaya+pph21)/netPer):0}}
 VIEWS.rab=()=>{const own=RABT.find(x=>x.id===rabSel);
  return `<div class="card"><div class="filters">
   <div class="field" style="min-width:230px"><label for="r-tpl">Mulai dari template</label><select id="r-tpl" onchange="rabLoad(this.value)">
@@ -1812,7 +1812,7 @@ VIEWS.rab=()=>{const own=RABT.find(x=>x.id===rabSel);
  </tbody><tfoot><tr><td colspan="6"><div class="row"><button class="btn sm" onclick="RAB.rows.push(['Item baru','modul',1,'paket',1,0]);render()">+ Tambah baris</button><button class="btn sm" onclick="rabFas()">+ Tambah fasilitas peserta</button><button class="btn sm" onclick="katOpen=!katOpen;render()">${katOpen?'Tutup kelola kategori':'Kelola kategori'}</button></div></td><td class="num" id="r-tot"></td><td></td></tr></tfoot></table></div>
 ${katOpen?katPanel():''}
  <div class="card"><h2>Pajak & fee marketing <small>dihitung otomatis</small></h2><div class="form">
-  <div class="field"><label class="row" for="r-on21" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="r-on21" ${RAB.on21?'checked':''} onchange="RAB.on21=this.checked;rabCalc()"> PPh 21 narasumber (% dari omzet)</label><input id="r-p21" type="number" min="0" step="0.1" value="${RAB.p21}" style="width:110px" oninput="RAB.p21=+this.value;rabCalc()"></div>
+  <div class="field"><label class="row" for="r-on21" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="r-on21" ${RAB.on21?'checked':''} onchange="RAB.on21=this.checked;rabCalc()"> PPh 21 narasumber (% dari honor narasumber)</label><input id="r-p21" type="number" min="0" step="0.1" value="${RAB.p21}" style="width:110px" oninput="RAB.p21=+this.value;rabCalc()"></div>
   <div class="field"><label class="row" for="r-on23" style="font-size:13px;color:var(--ink)"><input type="checkbox" id="r-on23" ${RAB.on23?'checked':''} onchange="RAB.on23=this.checked;rabCalc()"> PPh 23 (% dari omzet)</label><input id="r-p23" type="number" min="0" step="0.1" value="${RAB.p23}" style="width:110px" oninput="RAB.p23=+this.value;rabCalc()"></div>
   <div class="field full"><label for="r-fee">Fee marketing (% dari profit setelah pajak)</label>
    <div class="row"><input id="r-fee" type="number" min="0" max="100" step="0.5" value="${RAB.fee||''}" placeholder="0 = tanpa fee" style="width:130px" oninput="RAB.fee=+this.value;rabCalc()">
@@ -1837,7 +1837,7 @@ function rabCalc(){RAB.rows.forEach((r,i)=>{if(r[6]){const q=$('r-q-'+i);if(q)q.
  <div class="card kpi"><span class="l">Titik impas</span><span class="v">${N.bep} peserta</span><span class="d">${N.bep>RAB.peserta?'<span class="out">di atas target peserta</span>':'aman, di bawah target'}</span></div>`;
  const row=(l,v,c='ind')=>`<tr class="${c}"><td>${l}</td><td class="num">${rp(v)}</td></tr>`;
  $('r-calc').innerHTML=row('Proyeksi pendapatan (omzet)',N.pend,'sub')+row('Total biaya pelatihan (RAB)',-N.biaya)
-  +(RAB.on21?row('PPh 21 narasumber '+String(RAB.p21).replace('.',',')+'% × omzet',-N.pph21):'')+(RAB.on23?row('PPh 23 '+String(RAB.p23).replace('.',',')+'% × omzet',-N.pph23):'')
+  +(RAB.on21?row('PPh 21 narasumber '+String(RAB.p21).replace('.',',')+'% × honor narasumber '+rp(N.honor)+(N.honor?'':' <span class="mut">(belum ada baris berkategori honor)</span>'),-N.pph21):'')+(RAB.on23?row('PPh 23 '+String(RAB.p23).replace('.',',')+'% × omzet',-N.pph23):'')
   +row('Profit setelah pajak',N.profit,'sub')
   +((+RAB.fee||0)?row('Fee marketing '+String(RAB.fee).replace('.',',')+'% × profit'+(N.profit<=0?' (tidak ada, profit tidak positif)':''),-N.fee):row('<span class="mut">Tanpa fee marketing</span>',0))
   +row('Laba bersih',N.bersih,'grand')}
@@ -1880,7 +1880,7 @@ async function rabPdf(){
   styles:{fontSize:8.5,cellPadding:1.8,textColor:ink,lineColor:[216,227,238],lineWidth:0.1},headStyles:{fillColor:[234,243,251],textColor:ink,fontStyle:'bold'},footStyles:{fillColor:[245,249,254],textColor:ink,fontStyle:'bold'},
   columnStyles:{0:{halign:'center',cellWidth:9},3:{halign:'right'},5:{halign:'right'},6:{halign:'right'},7:{halign:'right'}},didParseCell:d=>{if(d.section==='head'&&[3,5,6,7].includes(d.column.index))d.cell.styles.halign='right'}});
  const calc=[['Proyeksi pendapatan (omzet)',f(N.pend),1],['Total biaya pelatihan',f(-N.biaya)]];
- if(RAB.on21)calc.push(['PPh 21 narasumber '+pc(RAB.p21)+' x omzet',f(-N.pph21)]);
+ if(RAB.on21)calc.push(['PPh 21 narasumber '+pc(RAB.p21)+' x honor narasumber '+f(N.honor),f(-N.pph21)]);
  if(RAB.on23)calc.push(['PPh 23 '+pc(RAB.p23)+' x omzet',f(-N.pph23)]);
  calc.push(['Profit setelah pajak',f(N.profit),1]);
  calc.push((+RAB.fee||0)?['Fee marketing '+pc(RAB.fee)+' x profit',f(-N.fee)]:['Tanpa fee marketing',f(0)]);
@@ -1898,8 +1898,9 @@ async function rabPdf(){
 
 /* ---------- RAB: kategori biaya yang bisa diubah & qty ikut jumlah peserta ---------- */
 let RABK=[],katOpen=false,katDelAsk='';
-const KAT_DEF=()=>Object.entries(BKAT).filter(([k])=>k!=='komisi').map(([k,v])=>({id:k,nama:v[1],fas:['modul','perlengkapan','sertifikat'].includes(k)})).concat([{id:'fasilitas',nama:'Fasilitas peserta',fas:true}]);
+const KAT_DEF=()=>Object.entries(BKAT).filter(([k])=>k!=='komisi').map(([k,v])=>({id:k,nama:v[1],fas:['modul','perlengkapan','sertifikat'].includes(k),pph21:k==='honor'})).concat([{id:'fasilitas',nama:'Fasilitas peserta',fas:true}]);
 const rabKats=()=>RABK.length?RABK:KAT_DEF();
+const isHonor=id=>{const k=rabKats().find(x=>x.id===id);return k&&k.pph21!==undefined?!!k.pph21:id==='honor'};
 const katName=id=>(rabKats().find(k=>k.id===id)||{nama:id||'–'}).nama;
 const qtyOf=r=>r[6]?(+RAB.peserta||0):(+r[2]||0);
 function katOpts(sel){const L=rabKats().filter(k=>!k.hapus||k.id===sel);let h=L.filter(k=>!k.hapus).map(k=>opt(k.id,k.nama,sel)).join('');
@@ -1910,18 +1911,20 @@ function rabFas(){const k=rabKats().find(x=>x.fas&&!x.hapus);RAB.rows.push(['Fas
 function seedKat(){if(!RABK.length)RABK=KAT_DEF().map(k=>({...k}))}
 function katPanel(){const L=rabKats().filter(k=>!k.hapus);
  return `<div class="card"><h2>Kategori biaya <small>berlaku untuk semua RAB dan template</small></h2>
- <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama kategori</th><th>Fasilitas peserta</th><th class="num">Dipakai di RAB ini</th><th></th></tr></thead><tbody>
+ <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama kategori</th><th>Fasilitas peserta</th><th>PPh 21</th><th class="num">Dipakai di RAB ini</th><th></th></tr></thead><tbody>
  ${L.map(k=>{const n=RAB.rows.filter(r=>r[1]===k.id).length;return `<tr><td><input aria-label="Nama kategori" value="${esc(k.nama)}" style="width:240px" onchange="katRen('${k.id}',this.value)"></td>
-  <td><label class="row" style="font-size:13px;gap:6px"><input type="checkbox" ${k.fas?'checked':''} onchange="katFas('${k.id}',this.checked)"> qty otomatis = jumlah peserta</label></td><td class="num">${n||'–'}</td>
+  <td><label class="row" style="font-size:13px;gap:6px"><input type="checkbox" ${k.fas?'checked':''} onchange="katFas('${k.id}',this.checked)"> qty otomatis = jumlah peserta</label></td>
+  <td><label class="row" style="font-size:13px;gap:6px"><input type="checkbox" ${isHonor(k.id)?'checked':''} onchange="katP21('${k.id}',this.checked)"> honor narasumber</label></td><td class="num">${n||'–'}</td>
   <td>${katDelAsk===k.id?`<div class="row"><span class="out" style="font-size:12.5px">Hapus?</span><button class="btn sm danger" onclick="katDel('${k.id}')">Ya</button><button class="btn sm" onclick="katDelAsk='';render()">Batal</button></div>`:`<button class="btn sm danger" onclick="katDelAsk='${k.id}';render()">Hapus</button>`}</td></tr>`}).join('')}
  </tbody></table></div>
  <div class="row" style="margin-top:12px"><input id="kt-nama" placeholder="Nama kategori baru, mis. Kemeja peserta" style="flex:1;min-width:200px" aria-label="Nama kategori baru">
   <label class="row" for="kt-fas" style="font-size:13px;gap:6px"><input type="checkbox" id="kt-fas" checked> fasilitas peserta</label><button class="btn pri" onclick="katAdd()">Tambah kategori</button><span class="err" id="kt-err"></span></div>
- <p class="mut" style="font-size:12.5px;margin:8px 0 0">Kategori bertanda <b>fasilitas peserta</b> (misalnya modul, kemeja, tumbler, buku undang-undang) otomatis memakai jumlah peserta sebagai qty. Kategori yang dihapus tidak muncul lagi di pilihan, tapi template lama yang memakainya tetap terbaca.</p></div>`}
+ <p class="mut" style="font-size:12.5px;margin:8px 0 0">Kategori bertanda <b>fasilitas peserta</b> (misalnya modul, kemeja, tumbler, buku undang-undang) otomatis memakai jumlah peserta sebagai qty. Kategori bertanda <b>honor narasumber</b> menjadi dasar PPh 21 narasumber. Kategori yang dihapus tidak muncul lagi di pilihan, tapi template lama yang memakainya tetap terbaca.</p></div>`}
 function katAdd(){const nm=($('kt-nama').value||'').trim(),e=$('kt-err');if(!nm){e.textContent='Isi nama kategori.';return}
  seedKat();if(RABK.some(k=>!k.hapus&&k.nama.toLowerCase()===nm.toLowerCase())){e.textContent='Kategori itu sudah ada.';return}
  RABK.push({id:'K'+uid(),nama:nm,fas:$('kt-fas').checked});audit('Menambah kategori RAB '+nm);toast('Kategori "'+nm+'" ditambahkan.');render()}
 function katRen(id,v){v=(v||'').trim();if(!v){render();return}seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;const old=k.nama;k.nama=v;audit('Mengganti nama kategori RAB '+old+' menjadi '+v);render()}
+function katP21(id,on){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.pph21=on;audit((on?'Menandai':'Melepas tanda')+' kategori RAB '+k.nama+' sebagai honor narasumber (PPh 21)');render()}
 function katFas(id,on){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.fas=on;if(on)RAB.rows.forEach(r=>{if(r[1]===id)r[6]=true});render()}
 function katDel(id){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.hapus=true;katDelAsk='';audit('Menghapus kategori RAB '+k.nama);toast('Kategori "'+k.nama+'" dihapus.');render()}
 

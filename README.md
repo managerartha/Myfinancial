@@ -85,7 +85,8 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 
 ## Kalkulator RAB
 - Omzet = target peserta × harga per peserta.
-- **PPh 21 narasumber** (default 2,5%) dan **PPh 23** (default 2%) dihitung dari omzet. Keduanya bisa dimatikan dan persentasenya bisa diubah.
+- **PPh 21 narasumber** (default 2,5%) dihitung dari **total honor narasumber**, yaitu baris RAB yang kategorinya bertanda *honor narasumber* (bawaan: Honor instruktur).
+- **PPh 23** (default 2%) dihitung dari **omzet**. Keduanya bisa dimatikan dan persentasenya bisa diubah.
 - **Profit setelah pajak** = omzet − total biaya − PPh 21 − PPh 23.
 - **Fee marketing** = persentase (misalnya 10% atau 15%, atau dikosongkan untuk tanpa fee) × profit setelah pajak.
 - **Laba bersih** = profit setelah pajak − fee marketing. Titik impas ikut memperhitungkan pajak.
