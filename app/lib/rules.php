@@ -22,6 +22,7 @@ const COLLECTIONS = [
     'aset'  => ['tgl'],
     'utang' => ['tgl', 'tglBayar'],
     'rab'   => [],
+    'rabk'  => [],
 ];
 
 class RuleError extends Exception {}
@@ -53,7 +54,7 @@ function check_op(string $c, ?array $old, ?array $new, array $u, string $lock): 
         case 'kas': case 'coa': case 'aset':
             if (!$f['kelola']) deny('Hanya Admin Keuangan dan Direktur yang bisa mengubah data ini.');
             break;
-        case 'src': case 'plt': case 'rab':
+        case 'src': case 'plt': case 'rab': case 'rabk':
             // semua peran boleh (template RAB, sumber pendaftar, batch)
             break;
         case 'trx': case 'trf': case 'inv': case 'kw': case 'kom': case 'utang':

@@ -216,3 +216,5 @@ img{max-width:100%}
   body.print-one .print-target,body.print-one .print-target *{visibility:visible}
   body.print-one .print-target{position:absolute;left:0;top:0;width:100%;border:0}
 }
+
+.rab-t th,.rab-t td{padding-left:8px;padding-right:8px}

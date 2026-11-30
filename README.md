@@ -89,6 +89,7 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 - **Profit setelah pajak** = omzet − total biaya − PPh 21 − PPh 23.
 - **Fee marketing** = persentase (misalnya 10% atau 15%, atau dikosongkan untuk tanpa fee) × profit setelah pajak.
 - **Laba bersih** = profit setelah pajak − fee marketing. Titik impas ikut memperhitungkan pajak.
+- **Kategori biaya bisa diatur sendiri** (tambah, ganti nama, hapus) lewat tombol *Kelola kategori*. Kategori bertanda **fasilitas peserta** (modul, kemeja, tumbler, buku undang-undang, dll.) otomatis memakai jumlah peserta sebagai qty; centang "= peserta" juga bisa dinyalakan per baris.
 - RAB bisa **disimpan sebagai template** dan dipakai lagi oleh semua pengguna.
 - Tombol **Unduh PDF** menyimpan RAB lengkap (kop perusahaan, rincian biaya, pajak, fee, laba bersih, dan tanda tangan penyusun) sebagai berkas PDF.
 
