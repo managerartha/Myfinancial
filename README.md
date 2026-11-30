@@ -70,16 +70,26 @@ Klik **Pasang aplikasi**. Tabel database dan akun Direktur dibuat otomatis.
 
 | | Direktur | General Manager | Admin Keuangan |
 |---|:-:|:-:|:-:|
-| Lihat semua menu & laporan | ✓ | ✓ | ✓ |
+| Lihat saldo kas, arus kas, neraca & laba rugi perusahaan | ✓ | – | ✓ |
+| Menu bagian Pelatihan (peserta, referral, batch, margin, RAB, persediaan) | ✓ | ✓ | ✓ |
 | Catat transaksi, pembayaran, invoice, kuitansi, utang, komisi | – | – | ✓ |
-| Buat batch, daftarkan peserta, ajukan dana | ✓ | ✓ | ✓ |
+| Buat batch, daftarkan peserta, simpan template RAB | ✓ | ✓ | ✓ |
+| Ajukan dana (GM lewat Kalkulator RAB) | ✓ | ✓ | ✓ |
 | Setujui / tolak pengajuan dana (termasuk refund & komisi) | ✓ | – | – |
 | Cairkan dana | – | – | ✓ |
 | Kelola kas, COA, aset, saldo awal | ✓ | – | ✓ |
 | Tutup buku & buka kunci | ✓ | – | – |
 | Kelola pengguna, profil perusahaan, pulihkan cadangan | ✓ | – | – |
 
-Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
+Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan. Untuk General Manager, server bahkan tidak mengirim data saldo kas, transaksi kantor, aset, saldo awal, dan isi pengajuan dana.
+
+## Kalkulator RAB
+- Omzet = target peserta × harga per peserta.
+- **PPh 21 narasumber** (default 2,5%) dan **PPh 23** (default 2%) dihitung dari omzet. Keduanya bisa dimatikan dan persentasenya bisa diubah.
+- **Profit setelah pajak** = omzet − total biaya − PPh 21 − PPh 23.
+- **Fee marketing** = persentase (misalnya 10% atau 15%, atau dikosongkan untuk tanpa fee) × profit setelah pajak.
+- **Laba bersih** = profit setelah pajak − fee marketing. Titik impas ikut memperhitungkan pajak.
+- RAB bisa **disimpan sebagai template** dan dipakai lagi oleh semua pengguna.
 
 ## Cara kerja pembukuan
 Setiap kejadian otomatis menjadi jurnal debit/kredit, sehingga neraca dan laba rugi selalu konsisten:

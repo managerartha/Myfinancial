@@ -48,8 +48,13 @@ function state(array $u): array {
         $users[] = ['id' => (int)$r['id'], 'nama' => $r['nama'], 'email' => $r['email'], 'peran' => $r['peran'], 'aktif' => (bool)$r['aktif'],
             'ttd' => $r['ttd'] ?: null, 'login' => $r['login_at'] ? substr($r['login_at'], 0, 16) : 'belum pernah'];
     }
+    $gm = $u['peran'] === 'General Manager';
     $audit = [];
-    foreach (db()->query('SELECT waktu, nama, aktivitas FROM audit ORDER BY id DESC LIMIT 500') as $r) $audit[] = [substr($r['waktu'], 0, 16), $r['nama'], $r['aktivitas']];
+    foreach (db()->query('SELECT waktu, user_id, nama, aktivitas FROM audit ORDER BY id DESC LIMIT 500') as $r) {
+        if ($gm && (int)$r['user_id'] !== (int)$u['id']) continue;
+        $audit[] = [substr($r['waktu'], 0, 16), $r['nama'], $r['aktivitas']];
+    }
+    if ($gm) $cols = gm_view($cols);
     return [
         'cols' => $cols,
         'users' => $users,
@@ -58,7 +63,7 @@ function state(array $u): array {
             'lock' => setting('lock', ['tgl' => '', 'riwayat' => []]),
             'perusahaan' => setting('perusahaan', new stdClass()),
             'mulai' => setting('mulai', date('Y-m-01')),
-            'saldoAwal' => setting('saldoAwal', new stdClass()),
+            'saldoAwal' => $gm ? new stdClass() : setting('saldoAwal', new stdClass()),
         ],
         'me' => ['id' => (int)$u['id'], 'must_change' => (bool)$u['must_change']],
         'today' => date('Y-m-d'),
@@ -66,6 +71,20 @@ function state(array $u): array {
         'version' => (int)setting('version', 0),
         'csrf' => $_SESSION['csrf'],
     ];
+}
+
+/* General Manager hanya mengurus pelatihan: saldo kas, transaksi kantor, aset,
+   utang kantor, pengajuan, dan kuitansi tidak dikirim ke akunnya. */
+function gm_view(array $cols): array {
+    $cols['kas'] = array_map(fn($k) => ['id' => $k['id'] ?? '', 'nama' => $k['nama'] ?? '', 'coa' => $k['coa'] ?? '', 'jenis' => $k['jenis'] ?? '', 'arsip' => $k['arsip'] ?? false], $cols['kas'] ?? []);
+    $batchCost = fn($t) => !empty($t['plt']) && is_string($t['coa'] ?? null) && ($t['coa'][0] ?? '') === '5';
+    $cols['trx'] = array_values(array_filter($cols['trx'] ?? [], $batchCost));
+    $cols['utang'] = array_values(array_filter($cols['utang'] ?? [], $batchCost));
+    $cols['trf'] = [];
+    $cols['aset'] = [];
+    $cols['kw'] = [];
+    $cols['pd'] = array_map(fn($p) => ['no' => $p['no'] ?? ''], $cols['pd'] ?? []);
+    return $cols;
 }
 
 /* ---------------- Login ---------------- */
