@@ -225,7 +225,7 @@ input[type="date"]{-webkit-appearance:none;appearance:none;min-width:0;max-width
 input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
 input[type="date"]::-webkit-calendar-picker-indicator{opacity:.6}
 /* pengaman: halaman tidak pernah melebar ke samping; tabel lebar tetap bisa digeser di kotaknya sendiri */
-html,body{max-width:100%;overflow-x:hidden}
+html{max-width:100%;overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 .main,.content,.card,.field,.form>*{min-width:0}
 @media (max-width:860px){
   /* huruf 16px di kolom isian supaya Safari tidak memperbesar halaman saat kolom diketuk */
