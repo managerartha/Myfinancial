@@ -1444,7 +1444,7 @@ function guardView(v){
  return VIEWS[v]()}
 function render(fromServer){
  RC++;
- if(!CUR||ME.must_change){$('app').hidden=true;$('login').hidden=false;$('login').innerHTML=CUR?pwChangeView():loginView();return}
+ if(!CUR||ME.must_change){$('app').hidden=true;$('login').hidden=false;$('login').innerHTML=loginShell(CUR?pwChangeView():loginView());return}
  $('app').hidden=false;$('login').hidden=true;toggleMenu(false);fixSel();
  const v=cur();renderNav();const me=meUser()||{nama:'',peran:''};$('me').innerHTML=`<b>${esc(me.nama)}</b><small>${me.peran}</small>`;
  $('title').textContent=TITLES[v][0];$('subtitle').textContent=TITLES[v][1];
@@ -2116,5 +2116,31 @@ COLS.push('rutin','fm','fmset');
 const _getCol0=getCol,_setCol0=setCol;
 getCol=function(c){return c==='rutin'?RUTIN:c==='fm'?FM:c==='fmset'?FMS:_getCol0(c)};
 setCol=function(c,v){if(c==='rutin')RUTIN=v;else if(c==='fm')FM=v;else if(c==='fmset')FMS=v;else _setCol0(c,v)};
+
+
+/* ---------- tampilan halaman login (bertema) ---------- */
+function loginShell(card){return `<div class="lg-bg" aria-hidden="true"><span class="b1"></span><span class="b2"></span><span class="b3"></span></div>
+<div class="lg-shell"><div class="lg-form">${card}</div>
+<div class="lg-art" aria-hidden="true"><svg class="lg-wave" viewBox="0 0 60 600" preserveAspectRatio="none"><path d="M0 0H22c-26 40 18 80-6 125s30 80 4 130 26 85 0 130 24 85-2 125-8 60-2 90H0Z" fill="currentColor"/></svg>
+<div class="lg-art-in">${LG_SVG}
+<h2>Keuangan perusahaan rapi dalam satu tempat.</h2>
+<ul><li>Arus kas semua rekening</li><li>Batch pelatihan &amp; margin</li><li>Neraca &amp; laba rugi otomatis</li></ul></div></div></div>`}
+const LG_SVG=`<svg class="lg-ill" viewBox="0 0 420 300" role="img"><title>Ilustrasi keuangan</title>
+<ellipse cx="210" cy="272" rx="190" ry="16" fill="#ffffff" opacity=".18"/>
+<ellipse cx="215" cy="140" rx="185" ry="110" fill="#ffffff" opacity=".10"/>
+<g><rect x="108" y="38" width="210" height="146" rx="10" fill="#14314f"/><rect x="118" y="48" width="190" height="122" rx="5" fill="#1d4570"/>
+<g stroke="#ffffff" stroke-opacity=".12"><path d="M128 80H298M128 108H298M128 136H298"/></g>
+<path d="M130 158 158 140 182 148 206 118 232 128 258 96 296 74V160H130Z" fill="#5fb3ff" opacity=".45"/>
+<path d="M130 158 158 140 182 148 206 118 232 128 258 96 296 74" fill="none" stroke="#9fd2ff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+<g fill="#ffffff"><circle cx="158" cy="140" r="3.5"/><circle cx="206" cy="118" r="3.5"/><circle cx="258" cy="96" r="3.5"/><circle cx="296" cy="74" r="4.5" fill="#2ee59d"/></g>
+<rect x="198" y="184" width="30" height="40" fill="#14314f"/><rect x="168" y="222" width="90" height="10" rx="4" fill="#14314f"/></g>
+<g><rect x="318" y="150" width="62" height="92" rx="9" fill="#ffffff"/><rect x="327" y="160" width="44" height="17" rx="3" fill="#d8ecff"/><text x="366" y="173" font-size="11" text-anchor="end" fill="#1c7be0" font-family="sans-serif" font-weight="700">Rp</text>
+<g fill="#cfe4fb">${[0,1,2].map(r=>[0,1,2].map(c=>`<rect x="${327+c*15}" y="${185+r*16}" width="11" height="11" rx="2"/>`).join('')).join('')}</g><rect x="357" y="217" width="11" height="11" rx="2" fill="#2ee59d"/></g>
+<g><path d="M48 236c0-34 16-58 40-58s40 24 40 58c0 8-6 12-14 12H62c-8 0-14-4-14-12Z" fill="#7cc4ff"/><path d="M70 178h36l-6-14H76Z" fill="#5aa9f0"/><rect x="68" y="174" width="40" height="8" rx="4" fill="#1c7be0"/>
+<text x="88" y="230" font-size="34" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="800">Rp</text></g>
+<g>${[0,1,2,3,4].map(i=>`<ellipse cx="150" cy="${262-i*8}" rx="22" ry="7" fill="${i%2?'#ffc83d':'#f5a524'}"/>`).join('')}${[0,1,2].map(i=>`<ellipse cx="190" cy="${262-i*8}" rx="22" ry="7" fill="${i%2?'#ffc83d':'#f5a524'}"/>`).join('')}
+<circle cx="292" cy="246" r="20" fill="#f5a524"/><circle cx="292" cy="246" r="14" fill="#ffc83d"/><text x="292" y="251" font-size="13" text-anchor="middle" fill="#b86e00" font-family="sans-serif" font-weight="800">Rp</text></g>
+<g transform="translate(36 70)"><path d="M0 36a34 30 0 0 1 68 0Z" fill="#2ee59d"/><rect x="-6" y="34" width="80" height="8" rx="4" fill="#1fbf80"/><rect x="29" y="4" width="10" height="30" rx="4" fill="#1fbf80"/></g>
+<g fill="#ffffff" opacity=".7"><circle cx="356" cy="58" r="4"/><circle cx="380" cy="96" r="2.5"/><circle cx="52" cy="40" r="3"/></g></svg>`;
 
 boot();
