@@ -1,6 +1,6 @@
 # Sistem Keuangan Artha Safety Indonesia
 
-Aplikasi web keuangan internal: kas & arus kas, perpindahan dana, COA, batch pelatihan, peserta & pembayaran (bukti PDF), invoice & kuitansi otomatis, piutang, utang vendor, pengajuan dana dengan persetujuan Direktur, persediaan, komisi & referral, RAB, margin, neraca & laba rugi, tutup buku, serta cadangan data.
+Aplikasi web keuangan internal: kas & arus kas, perpindahan dana, COA, batch pelatihan, peserta & pembayaran (bukti PDF), invoice & kuitansi otomatis, piutang, utang vendor, pengajuan dana dengan persetujuan Direktur, persediaan, komisi & referral, fee marketing bulanan, tagihan rutin, RAB, margin, neraca & laba rugi, tutup buku, serta cadangan data.
 
 - **Teknologi:** PHP 8.0+ dan MySQL/MariaDB. Tidak perlu Node.js, Composer, atau terminal.
 - **Berkas siap pasang:** `dist/keuangan-artha.zip`
@@ -78,6 +78,9 @@ Klik **Pasang aplikasi**. Tabel database dan akun Direktur dibuat otomatis.
 | Setujui / tolak pengajuan dana (termasuk refund & komisi) | ✓ | – | – |
 | Cairkan dana | – | – | ✓ |
 | Kelola kas, COA, aset, saldo awal | ✓ | – | ✓ |
+| Tagihan rutin (lihat & ajukan bayar) | ✓ | – | ✓ |
+| Lihat fee marketing bulanan | ✓ | ✓ | ✓ |
+| Atur fee marketing (tarif, target, penerima, centang cair) | ✓ | – | ✓ |
 | Tutup buku & buka kunci | ✓ | – | – |
 | Kelola pengguna, profil perusahaan, pulihkan cadangan | ✓ | – | – |
 
@@ -93,6 +96,24 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 - **Kategori biaya bisa diatur sendiri** (tambah, ganti nama, hapus) lewat tombol *Kelola kategori*. Kategori bertanda **fasilitas peserta** (modul, kemeja, tumbler, buku undang-undang, dll.) otomatis memakai jumlah peserta sebagai qty; centang "= peserta" juga bisa dinyalakan per baris.
 - RAB bisa **disimpan sebagai template** dan dipakai lagi oleh semua pengguna.
 - Tombol **Unduh PDF** menyimpan RAB lengkap (kop perusahaan, rincian biaya, pajak, fee, laba bersih, dan tanda tangan penyusun) sebagai berkas PDF.
+
+## Tagihan Rutin
+Menu **Dokumen → Tagihan Rutin** (hanya Direktur dan Admin Keuangan).
+- Isi nama tagihan, jatuh tempo pertama, pengulangan (bulanan, 3 bulan, 6 bulan, tahunan), mulai diingatkan berapa hari sebelumnya, perkiraan nominal, akun biaya, dan kas.
+- Pengingat muncul di **lonceng** mulai H-sekian sampai dibayar. Lewat jatuh tempo ditandai merah.
+- Alur bayar: Admin Keuangan klik **Ajukan bayar** → Direktur menyetujui di Pengajuan Dana → Admin Keuangan mencairkan. Setelah cair, periode itu otomatis lunas.
+- Contoh: BPJS TK & Kesehatan jatuh tempo tgl 10 setiap bulan; internet tgl 5 setiap bulan; hosting & domain setiap tahun (ingatkan 30 hari sebelumnya).
+
+## Fee Marketing Bulanan
+Menu **Pelatihan → Fee Marketing** (Direktur, Admin Keuangan, GM; GM hanya melihat).
+- **Batch reguler:** jumlah peserta dari CS × tarif skema (bawaan Kemnaker Rp175.000, BNSP Rp125.000). Hanya bisa cair kalau total peserta batch memenuhi **target minimal** (10, 13, 15, dll.), yang diisi per batch di form batch atau langsung di tabel fee.
+- **Batch in-house:** 15% × profit batch (pendapatan − biaya batch), kalau klien dibawa CS.
+- Batch masuk ke bulan **tanggal mulainya** (30 Nov – 5 Des dihitung November).
+- Centang batch yang fee-nya cair, lalu total dibagi ke penerima sesuai persentase (total boleh kurang dari 100%; sisanya tetap di perusahaan).
+- **PPh 21** dipotong otomatis (bawaan 5%, bisa diubah di Pengaturan fee; pastikan tarifnya dengan konsultan pajak). Yang dibayar ke karyawan adalah jumlah bersih; PPh 21 tercatat di *Utang Pajak* untuk disetor.
+- **Ajukan pembayaran** membuat pengajuan dana ke Direktur dan mengunci angka bulan itu. Tersedia rekap PDF dan slip PDF per penerima.
+- Akun biaya baru: **6-1110 Fee Marketing Karyawan** (ditambahkan otomatis saat Admin/Direktur membuka aplikasi).
+- Fee rekom untuk alumni/marketing freelance tetap lewat fitur **Komisi** seperti sebelumnya.
 
 ## Cara kerja pembukuan
 Setiap kejadian otomatis menjadi jurnal debit/kredit, sehingga neraca dan laba rugi selalu konsisten:

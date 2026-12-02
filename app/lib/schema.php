@@ -75,7 +75,7 @@ function default_coa(): array {
         ['5-1107','Transport & Akomodasi','HPP Pelatihan'], ['5-1108','Perlengkapan Peserta','HPP Pelatihan'], ['5-1109','Komisi Pemasaran','HPP Pelatihan'],
         ['6-1101','Gaji Karyawan','Beban Operasional'], ['6-1102','Sewa Kantor','Beban Operasional'], ['6-1103','Listrik & Internet','Beban Operasional'],
         ['6-1104','Marketing Umum','Beban Operasional'], ['6-1105','Biaya Admin Bank','Beban Operasional'], ['6-1106','Penyusutan','Beban Operasional'],
-        ['6-1107','Selisih & Kerusakan Persediaan','Beban Operasional'],
+        ['6-1107','Selisih & Kerusakan Persediaan','Beban Operasional'], ['6-1110','Fee Marketing Karyawan','Beban Operasional'],
         ['7-1101','Pendapatan Lain-lain','Pendapatan Lain-lain'], ['8-1101','Beban Lain-lain','Beban Lain-lain'],
     ];
 }

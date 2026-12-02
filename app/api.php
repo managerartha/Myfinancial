@@ -83,6 +83,7 @@ function gm_view(array $cols): array {
     $cols['trf'] = [];
     $cols['aset'] = [];
     $cols['kw'] = [];
+    $cols['rutin'] = [];
     $cols['pd'] = array_map(fn($p) => ['no' => $p['no'] ?? ''], $cols['pd'] ?? []);
     return $cols;
 }

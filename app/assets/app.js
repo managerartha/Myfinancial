@@ -566,7 +566,7 @@ function pltForm(){const e=pltEditK?PLT.find(p=>p.kode===pltEditK):null,v=(k,d)=
    <div id="b-cal"></div></div>
   <div class="full note" id="b-sum"></div>
   <div class="field"><label for="b-harga">Harga normal per peserta (Rp)</label><input id="b-harga" inputmode="numeric" value="${v('harga','')}" placeholder="mis. 4500000"></div>
-  <div class="field"><label for="b-kuota">Target / kuota peserta</label><input id="b-kuota" type="number" min="1" value="${v('kuota',30)}"></div>
+  <div class="field"><label for="b-kuota">Target / kuota peserta</label><input id="b-kuota" type="number" min="1" value="${v('kuota',30)}"></div><div class="field"><label for="b-skema">Skema (fee marketing)</label><select id="b-skema" onchange="const k=fmSk(this.value);if(k)$('b-tmin').value=k.target">${opt('','Pilih skema…',v('skema',''))+fmSet().skema.map(k=>opt(k.id,k.nama,v('skema',''))).join('')}</select></div><div class="field"><label for="b-tmin">Target minimal peserta (fee marketing)</label><input id="b-tmin" type="number" min="0" value="${v('targetMin','')}" placeholder="10, 13, atau 15"></div>
   <div class="field full"><label for="b-lok">Lokasi</label><input id="b-lok" value="${esc(v('lokasi',''))}" placeholder="mis. Hotel Santika Premiere, Jakarta / Online (Zoom)"></div>
   <div class="full row"><button class="btn pri" onclick="pltSave()">${e?'Simpan perubahan':'Buat batch'}</button><button class="btn" onclick="pltOpen=false;pltEditK=null;BF.key=null;render()">Batal</button><span class="err" id="b-err"></span></div>
   <div class="full note">Pendapatan dan biaya batch dibagi ke tiap bulan sesuai jumlah hari pelatihan di bulan itu. Status dihitung otomatis dari tanggal: <b>Belum mulai</b> sebelum tanggal mulai, <b>Sedang berlangsung</b> selama pelatihan, <b>Sudah selesai</b> setelah tanggal selesai. Setelah batch dibuat, peserta bisa diupload di menu Peserta & Pembayaran, dan RAB bisa dibuat untuk batch ini.</div>
@@ -579,7 +579,7 @@ function pltSave(){const nm=$('b-nama').value.trim(),h=readFileNum('b-harga'),e=
  if(!days.length){e.textContent=cus?'Pilih minimal satu tanggal pelatihan di kalender.':'Isi tanggal mulai dan selesai (selesai tidak boleh sebelum mulai).';return}
  const a=days[0],b=days[days.length-1];
  if(!h){e.textContent='Isi harga normal per peserta.';return}if(tipe==='IHT'&&!$('b-klien').value.trim()){e.textContent='Isi nama perusahaan klien untuk IHT.';return}if(tipe==='IHT'&&!$('b-src').value){e.textContent='Pilih siapa yang membawa klien IHT ini.';return}
- const d={...(tipe==='IHT'?{peserta:+$('b-pes').value||0}:{}),nama:nm,tipe,klien:$('b-klien').value.trim(),src:tipe==='IHT'?$('b-src').value:'',mulai:a,selesai:b,hari:cus?days:null,tgl:cus?fmtDaysS(days):fmtRange(a,b),bln:a.slice(0,7),harga:h,kuota:+$('b-kuota').value||0,lokasi:$('b-lok').value.trim(),status:autoSt(a,b)};
+ const d={...(tipe==='IHT'?{peserta:+$('b-pes').value||0}:{}),nama:nm,tipe,klien:$('b-klien').value.trim(),src:tipe==='IHT'?$('b-src').value:'',mulai:a,selesai:b,hari:cus?days:null,tgl:cus?fmtDaysS(days):fmtRange(a,b),bln:a.slice(0,7),harga:h,kuota:+$('b-kuota').value||0,skema:$('b-skema')?$('b-skema').value:'',targetMin:$('b-tmin')?(+$('b-tmin').value||0):0,lokasi:$('b-lok').value.trim(),status:autoSt(a,b)};
  if(pltEditK){Object.assign(PLT.find(p=>p.kode===pltEditK),d);toast('Batch '+pltEditK+' diperbarui.');selPlt=pltEditK}
  else{const kode=nextPltKode(a);PLT.push({kode,peserta:0,biaya:{},...d});selPlt=kode;selBatch=kode;toast('Batch '+kode+' · '+nm+' dibuat.')}
  pltOpen=false;pltEditK=null;BF.key=null;render()}
@@ -1933,5 +1933,188 @@ function katRen(id,v){v=(v||'').trim();if(!v){render();return}seedKat();const k=
 function katP21(id,on){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.pph21=on;audit((on?'Menandai':'Melepas tanda')+' kategori RAB '+k.nama+' sebagai honor narasumber (PPh 21)');render()}
 function katFas(id,on){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.fas=on;if(on)RAB.rows.forEach(r=>{if(r[1]===id)r[6]=true});render()}
 function katDel(id){seedKat();const k=RABK.find(x=>x.id===id);if(!k)return;k.hapus=true;katDelAsk='';audit('Menghapus kategori RAB '+k.nama);toast('Kategori "'+k.nama+'" dihapus.');render()}
+
+/* =====================================================================
+   TAGIHAN RUTIN (Direktur & Admin Keuangan; bayar lewat persetujuan Direktur)
+   ===================================================================== */
+let RUTIN=[],rtForm=false,rtEdit=null,rtHist='';
+const RT_FREQ={bulanan:['Setiap bulan',1],'3bulan':['Setiap 3 bulan',3],'6bulan':['Setiap 6 bulan',6],tahunan:['Setiap tahun',12]};
+function addMonths(d,n){const [y,m,dd]=d.split('-').map(Number);const t=new Date(Date.UTC(y,m-1+n,1));const last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();return t.toISOString().slice(0,8)+String(Math.min(dd,last)).padStart(2,'0')}
+function rtPeriods(t){const step=(RT_FREQ[t.freq]||RT_FREQ.bulanan)[1],lim=addDays(today,+t.ingat||0),out=[];let d=t.mulai,i=0;if(!d)return out;
+ while(d<=lim&&i<240){out.push({per:d.slice(0,7),due:d});i++;d=addMonths(t.mulai,step*i)}return out}
+const rtPd=(t,per)=>PD.find(p=>p.rutin&&p.rutin.id===t.id&&p.rutin.per===per&&p.status!=='Ditolak');
+function rtState(t,x){const p=rtPd(t,x.per),d=daysLate(x.due);return p?{st:p.status,pd:p,d}:{st:d>0?'Terlambat':'Belum dibayar',pd:null,d}}
+function rtOpen(t){return rtPeriods(t).map(x=>({...x,...rtState(t,x)})).filter(x=>x.st!=='Dicairkan')}
+function rtNext(t){const step=(RT_FREQ[t.freq]||RT_FREQ.bulanan)[1];let i=0,d=t.mulai;while(d&&d<today&&i<240){i++;d=addMonths(t.mulai,step*i)}return d}
+VIEWS.rutin=()=>{const r=ROLES[ROLE],act=RUTIN.filter(t=>t.aktif!==false),open=act.flatMap(t=>rtOpen(t).map(x=>({t,...x})));
+ const late=open.filter(x=>x.d>0&&x.st!=='Disetujui'&&x.st!=='Diajukan'),soon=open.filter(x=>x.d<=0);
+ const e=rtEdit?RUTIN.find(t=>t.id===rtEdit):null,v=(k,d)=>e&&e[k]!=null?e[k]:d;
+ return `<div class="grid g4"><div class="card kpi"><span class="l">Tagihan rutin aktif</span><span class="v">${act.length}</span><span class="d">${RUTIN.length-act.length} nonaktif</span></div>
+  <div class="card kpi"><span class="l">Perlu dibayar sekarang</span><span class="v">${soon.length+late.length}</span><span class="d">${rp(open.reduce((s,x)=>s+(+x.t.nominal||0),0))} perkiraan</span></div>
+  <div class="card kpi"><span class="l">Terlambat</span><span class="v ${late.length?'out':''}">${late.length}</span><span class="d">belum diajukan / belum cair</span></div>
+  <div class="card kpi"><span class="l">Menunggu Direktur</span><span class="v">${open.filter(x=>x.st==='Diajukan').length}</span><span class="d">${open.filter(x=>x.st==='Disetujui').length} sudah disetujui, siap dicairkan</span></div></div>
+ <div class="card"><h2>Tagihan rutin <small>BPJS, internet, hosting, domain, dll.</small>${r.cair?`<button class="btn pri sm" onclick="rtForm=!rtForm;rtEdit=null;render()">${rtForm&&!rtEdit?'Tutup form':'+ Tambah tagihan rutin'}</button>`:''}</h2>
+ ${rtForm&&r.cair?`<div class="upbox" style="margin-bottom:14px"><b>${e?'Ubah '+esc(e.nama):'Tagihan rutin baru'}</b><div class="form">
+  <div class="field"><label for="rt-nama">Nama tagihan</label><input id="rt-nama" value="${esc(v('nama',''))}" placeholder="mis. BPJS Ketenagakerjaan"></div>
+  <div class="field"><label for="rt-vendor">Dibayar ke</label><input id="rt-vendor" value="${esc(v('vendor',''))}" placeholder="mis. BPJS / Indihome / Hostinger"></div>
+  <div class="field"><label for="rt-freq">Pengulangan</label><select id="rt-freq">${Object.entries(RT_FREQ).map(([k,x])=>opt(k,x[0],v('freq','bulanan'))).join('')}</select></div>
+  <div class="field"><label for="rt-mulai">Jatuh tempo pertama</label><input type="date" id="rt-mulai" value="${v('mulai',today)}"></div>
+  <div class="field"><label for="rt-ingat">Mulai diingatkan (hari sebelum jatuh tempo)</label><input id="rt-ingat" type="number" min="0" max="90" value="${v('ingat',5)}"></div>
+  <div class="field"><label for="rt-n">Perkiraan nominal (Rp)</label><input id="rt-n" inputmode="numeric" value="${v('nominal','')}" placeholder="bisa diubah saat bayar"></div>
+  <div class="field"><label for="rt-coa">Akun biaya</label><select id="rt-coa">${COA.filter(c=>/^[568]/.test(c[0])||c[0]==='2-1301').filter(coaActive).map(c=>opt(c[0],c[0]+' '+c[1],v('coa','6-1103'))).join('')}</select></div>
+  <div class="field"><label for="rt-kas">Biasanya dibayar dari</label><select id="rt-kas">${kasOpts(v('kas',(KAS.find(k=>!k.arsip)||{}).id))}</select></div>
+  <div class="field full"><label for="rt-ket">Catatan</label><input id="rt-ket" value="${esc(v('ket',''))}" placeholder="mis. nomor pelanggan / ID akun"></div>
+  <div class="full row"><button class="btn pri" onclick="rtSave()">${e?'Simpan perubahan':'Simpan tagihan'}</button><button class="btn" onclick="rtForm=false;rtEdit=null;render()">Batal</button><span class="err" id="rt-err"></span></div>
+  <div class="full mut" style="font-size:12.5px">Contoh: BPJS jatuh tempo pertama 10 Januari, pengulangan setiap bulan, diingatkan 5 hari sebelumnya. Hosting jatuh tempo 15 Maret, setiap tahun, diingatkan 30 hari sebelumnya.</div></div></div>`:''}
+ ${RUTIN.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tagihan</th><th>Pengulangan</th><th>Akun</th><th class="num">Perkiraan</th><th>Periode berjalan</th><th>Status</th>${r.cair?'<th></th>':''}</tr></thead><tbody>
+ ${RUTIN.map(t=>{const op=rtOpen(t),cur=op[0],nx=rtNext(t);const st=!t.aktif&&t.aktif!==undefined?'<span class="pill p-mut">Nonaktif</span>':cur?(cur.st==='Diajukan'?'<span class="pill p-warn">Menunggu persetujuan Direktur</span>':cur.st==='Disetujui'?'<span class="pill p-tr">Disetujui, siap dicairkan</span>':cur.d>0?`<span class="pill p-out">Terlambat ${cur.d} hari</span>`:`<span class="pill p-warn">${cur.d===0?'Jatuh tempo hari ini':(-cur.d)+' hari lagi'}</span>`):'<span class="pill p-in">Lunas periode ini</span>';
+  return `<tr><td><b>${esc(t.nama)}</b><div class="mut" style="font-size:12px">${esc(t.vendor||'')}${t.ket?' · '+esc(t.ket):''}</div></td><td>${RT_FREQ[t.freq]?RT_FREQ[t.freq][0]:''}<div class="mut" style="font-size:12px">diingatkan H-${+t.ingat||0}</div></td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td class="num">${nn(t.nominal)}</td>
+  <td style="white-space:nowrap">${cur?BLNF[+cur.per.slice(5)-1]+' '+cur.per.slice(0,4)+'<div class="mut" style="font-size:12px">jatuh tempo '+tg(cur.due)+'</div>'+(op.length>1?'<div class="out" style="font-size:12px">+'+(op.length-1)+' periode lain belum lunas</div>':''):'<span class="mut">berikutnya '+tg(nx)+'</span>'}</td><td>${st}</td>
+  ${r.cair?`<td><div class="row">${t.aktif!==false&&cur&&!cur.pd?`<input id="rb-${t.id}" aria-label="Nominal" inputmode="numeric" value="${t.nominal||''}" style="width:110px;text-align:right"><button class="btn sm pri" onclick="rtAjukan('${t.id}','${cur.per}','${cur.due}')">Ajukan bayar</button>`:''}${cur&&cur.st==='Disetujui'?`<a class="btn sm" style="text-decoration:none" href="#pengajuan">Cairkan</a>`:''}
+   <button class="btn sm" onclick="rtHist=rtHist==='${t.id}'?'':'${t.id}';render()">Riwayat</button><button class="btn sm" onclick="rtForm=true;rtEdit='${t.id}';render();window.scrollTo(0,0)">Ubah</button><button class="btn sm" onclick="rtTog('${t.id}')">${t.aktif===false?'Aktifkan':'Nonaktifkan'}</button></div></td>`:''}</tr>
+  ${rtHist===t.id?`<tr><td colspan="7" style="background:var(--surface-2)"><b>Riwayat ${esc(t.nama)}</b><div class="tbl-wrap" style="margin-top:6px"><table class="tbl"><thead><tr><th>Periode</th><th>Jatuh tempo</th><th>Status</th><th>Pengajuan</th><th class="num">Nominal</th></tr></thead><tbody>
+   ${rtPeriods(t).slice().reverse().map(x=>{const s=rtState(t,x);return `<tr><td>${BLNF[+x.per.slice(5)-1]} ${x.per.slice(0,4)}</td><td class="num">${tg(x.due)}</td><td>${s.st==='Dicairkan'?'<span class="pill p-in">Lunas</span>':s.st==='Diajukan'?'<span class="pill p-warn">Menunggu Direktur</span>':s.st==='Disetujui'?'<span class="pill p-tr">Disetujui</span>':s.d>0?'<span class="pill p-out">Terlambat</span>':'<span class="pill p-mut">Belum dibayar</span>'}</td><td class="mono">${s.pd?s.pd.no:'–'}</td><td class="num">${s.pd?nn(s.pd.n):'–'}</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Belum ada periode.</td></tr>'}
+   </tbody></table></div></td></tr>`:''}`}).join('')}
+ </tbody></table></div>`:'<div class="empty">Belum ada tagihan rutin. Tambahkan BPJS, internet, hosting, domain, dan tagihan berkala lainnya.</div>'}
+ <p class="note" style="margin:12px 0 0">Alurnya: Admin Keuangan klik <b>Ajukan bayar</b> → Direktur menyetujui di Pengajuan Dana → Admin Keuangan mencairkan. Setelah dicairkan, periode itu otomatis tercatat lunas dan uangnya tercatat di arus kas dengan akun biaya yang dipilih. Pengingat muncul di lonceng mulai H-sekian sebelum jatuh tempo sampai dibayar.</p></div>`};
+function rtSave(){const nama=$('rt-nama').value.trim(),e=$('rt-err'),mulai=$('rt-mulai').value;if(!nama){e.textContent='Isi nama tagihan.';return}if(!mulai){e.textContent='Isi tanggal jatuh tempo pertama.';return}
+ const d={nama,vendor:$('rt-vendor').value.trim(),freq:$('rt-freq').value,mulai,ingat:Math.max(0,+$('rt-ingat').value||0),nominal:readFileNum('rt-n'),coa:$('rt-coa').value,kas:$('rt-kas').value,ket:$('rt-ket').value.trim()};
+ if(rtEdit){Object.assign(RUTIN.find(t=>t.id===rtEdit),d);audit('Mengubah tagihan rutin '+nama)}else{RUTIN.push({id:'T'+uid(),aktif:true,...d});audit('Menambah tagihan rutin '+nama)}
+ toast('Tagihan rutin "'+nama+'" disimpan.');rtForm=false;rtEdit=null;render()}
+function rtTog(id){const t=RUTIN.find(x=>x.id===id);t.aktif=t.aktif===false;audit((t.aktif?'Mengaktifkan':'Menonaktifkan')+' tagihan rutin '+t.nama);toast(t.nama+(t.aktif?' aktif lagi.':' dinonaktifkan. Pengingatnya berhenti.'));render()}
+function rtAjukan(id,per,due){const t=RUTIN.find(x=>x.id===id),n=readFileNum('rb-'+id);if(!n){toast('Isi nominal tagihan.');return}if(!t.kas){toast('Pilih kas pembayaran di pengaturan tagihan.');return}
+ const no=pdNo(),lbl=BLNF[+per.slice(5)-1]+' '+per.slice(0,4);
+ PD.unshift({no,tgl:today,judul:'Tagihan rutin: '+t.nama+' ('+lbl+')',oleh:meUser().nama+' ('+ROLE+')',plt:'',kas:t.kas,coa:t.coa,n,butuh:due,status:'Diajukan',rinci:(t.vendor?'Dibayar ke '+t.vendor+'. ':'')+'Jatuh tempo '+tg(due)+'.'+(t.ket?' '+t.ket:''),rutin:{id,per}});
+ audit('Mengajukan pembayaran tagihan rutin '+t.nama+' '+lbl+' '+rp(n));toast('Pengajuan '+no+' untuk '+t.nama+' '+lbl+' dikirim ke Direktur.');render()}
+
+/* =====================================================================
+   FEE MARKETING BULANAN (Direktur, Admin Keuangan, GM)
+   ===================================================================== */
+let FMS=[],FM=[],fmBln='',fmSetOpen=false,fmNewPen=false;
+const FM_DEF={id:'set',skema:[{id:'kemnaker',nama:'Kemnaker',tarif:175000,target:10},{id:'bnsp',nama:'BNSP',tarif:125000,target:10}],ihtPct:15,pph:5,sumber:['CS'],penerima:[]};
+const fmSet=()=>FMS.find(x=>x.id==='set')||JSON.parse(JSON.stringify(FM_DEF));
+function fmSetEdit(){let s=FMS.find(x=>x.id==='set');if(!s){s=JSON.parse(JSON.stringify(FM_DEF));FMS.push(s)}return s}
+const fmSk=id=>fmSet().skema.find(k=>k.id===id);
+const fmMonth=p=>(p.mulai||p.bln+'-01').slice(0,7);
+function fmBatch(p,S){S=S||fmSet();const aktif=PES.filter(x=>x.plt===p.kode&&!x.batal),cs=aktif.filter(x=>S.sumber.includes(srcJ(x.src))).length;
+ if(p.tipe==='IHT'){const profit=batchRevenue(p)-batchCost(p).total,ok=!p.src||S.sumber.includes(srcJ(p.src));return {kode:p.kode,nama:p.nama,tipe:'IHT',skema:'In-house',peserta:+p.peserta||0,cs:ok?+p.peserta||0:0,target:0,dasar:'15% × profit '+rp(profit),fee:ok&&profit>0?Math.round(profit*(+S.ihtPct||0)/100):0,memenuhi:ok&&profit>0,ket:ok?'':'klien dari '+srcJ(p.src)+' (dapat fee rekom)'}}
+ const sk=fmSk(p.skema),target=+(p.targetMin||(sk?sk.target:0))||0,tarif=sk?+sk.tarif:0;
+ return {kode:p.kode,nama:p.nama,tipe:'Reguler',skema:sk?sk.nama:'Belum diatur',peserta:aktif.length,cs,target,dasar:cs+' peserta CS × '+rp(tarif),fee:cs*tarif,memenuhi:!!sk&&aktif.length>=target,ket:sk?'':'pilih skema'}}
+const fmDoc=b=>FM.find(x=>x.id==='FM-'+b);
+const fmPdOf=d=>d&&d.pd?PD.find(p=>p.no===d.pd):null;
+function fmMonths(){const s=new Set(PLT.map(fmMonth));s.add(thisYM());return [...s].filter(Boolean).sort().reverse()}
+function fmCalc(bln){const d=fmDoc(bln),pd=fmPdOf(d),locked=pd&&pd.status!=='Ditolak';
+ if(locked)return {locked:true,doc:d,pd,rows:d.rows,pen:d.pen,total:d.total,pph:d.pph};
+ const S=fmSet(),rows=PLT.filter(p=>fmMonth(p)===bln).map(p=>{const b=fmBatch(p,S);const c=d&&d.cair&&d.cair[p.kode]!==undefined?d.cair[p.kode]:b.memenuhi;return {...b,cair:!!c}});
+ const total=rows.filter(r=>r.cair).reduce((s,r)=>s+r.fee,0),pphPct=+S.pph||0;
+ const pen=S.penerima.map(x=>{const bruto=Math.round(total*(+x.persen||0)/100),pph=Math.round(bruto*pphPct/100);return {...x,bruto,pph,neto:bruto-pph}});
+ return {locked:false,doc:d,pd:null,rows,pen,total,pph:pphPct}}
+VIEWS.fee=()=>{const r=ROLES[ROLE],ed=r.kelola,S=fmSet(),ms=fmMonths();if(!fmBln||!ms.includes(fmBln))fmBln=thisYM();
+ const C=fmCalc(fmBln),sumP=S.penerima.reduce((s,x)=>s+(+x.persen||0),0),bagi=C.pen.reduce((s,x)=>s+x.bruto,0),lbl=BLNF[+fmBln.slice(5)-1]+' '+fmBln.slice(0,4);
+ const st=C.pd?(!C.pd.status?'<span class="pill p-tr">Sudah diajukan</span>':C.pd.status==='Dicairkan'?'<span class="pill p-in">Sudah dibayar</span>':C.pd.status==='Disetujui'?'<span class="pill p-tr">Disetujui, siap dicairkan</span>':'<span class="pill p-warn">Menunggu persetujuan Direktur</span>'):'<span class="pill p-mut">Belum diajukan</span>';
+ return `<div class="card"><div class="filters">
+  <div class="field"><label for="fm-b">Bulan</label><select id="fm-b" onchange="fmBln=this.value;render()">${ms.map(m=>opt(m,BLNF[+m.slice(5)-1]+' '+m.slice(0,4),fmBln)).join('')}</select></div>
+  <div class="sum" style="margin-left:auto"><span>Status ${st}${C.pd?' <span class="mono mut">'+C.pd.no+'</span>':''}</span></div>
+  <div class="row"><button class="btn sm" onclick="fmPdf()">Unduh rekap PDF</button><button class="btn sm" onclick="fmSetOpen=!fmSetOpen;render()">${fmSetOpen?'Tutup pengaturan':'Pengaturan fee'}</button></div></div>
+  <p class="mut" style="font-size:12.5px;margin:8px 0 0">Batch masuk ke bulan tanggal mulainya. Batch 30 Nov – 5 Des dihitung bulan November.</p></div>
+ ${fmSetOpen?fmSetView(ed):''}
+ <div class="grid g4"><div class="card kpi"><span class="l">Batch bulan ini</span><span class="v">${C.rows.length}</span><span class="d">${C.rows.filter(x=>x.cair).length} dicentang cair</span></div>
+  <div class="card kpi"><span class="l">Total fee marketing</span><span class="v">${rp(C.total)}</span><span class="d">dari batch yang dicentang</span></div>
+  <div class="card kpi"><span class="l">Dibagikan ke karyawan</span><span class="v">${rp(bagi)}</span><span class="d">${C.locked?'':sumP+'% dari total'}${C.total-bagi>0?' · sisa '+rp(C.total-bagi)+' tetap di perusahaan':''}</span></div>
+  <div class="card kpi"><span class="l">Diterima bersih</span><span class="v in">${rp(C.pen.reduce((s,x)=>s+x.neto,0))}</span><span class="d">setelah PPh 21 ${String(C.pph).replace('.',',')}%</span></div></div>
+ <div class="card"><h2>Batch ${lbl} <small>${C.locked?'terkunci karena sudah diajukan':'centang batch yang fee marketingnya bisa cair'}</small></h2>
+ ${C.rows.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Cair</th><th>Batch</th><th>Tipe / skema</th><th class="num">Peserta</th><th class="num">Dari CS</th><th class="num">Target min.</th><th>Dasar hitung</th><th class="num">Fee</th><th>Keterangan</th></tr></thead><tbody>
+ ${C.rows.map(b=>{const p=PLT.find(q=>q.kode===b.kode)||{};const canSk=ed&&!C.locked&&b.tipe==='Reguler';
+  return `<tr><td><input type="checkbox" aria-label="Cair ${esc(b.nama)}" ${b.cair?'checked':''} ${ed&&!C.locked?'':'disabled'} onchange="fmCair('${b.kode}',this.checked)"></td><td><span class="mono">${b.kode}</span><div>${esc(b.nama)}</div></td>
+  <td>${b.tipe}${canSk?`<div><select aria-label="Skema" onchange="fmSkema('${b.kode}',this.value)">${opt('','Pilih skema…',p.skema||'')+S.skema.map(k=>opt(k.id,k.nama,p.skema||'')).join('')}</select></div>`:'<div class="mut" style="font-size:12px">'+esc(b.skema)+'</div>'}</td>
+  <td class="num">${b.peserta}</td><td class="num">${b.cs}</td><td class="num">${b.tipe==='IHT'?'–':canSk?`<input aria-label="Target minimal" type="number" min="0" value="${b.target}" style="width:64px" onchange="fmTarget('${b.kode}',this.value)">`:b.target}</td>
+  <td style="font-size:12.5px">${b.dasar}</td><td class="num"><b>${nn(b.fee)}</b></td>
+  <td>${b.ket?'<span class="mut" style="font-size:12px">'+esc(b.ket)+'</span>':b.tipe==='IHT'?(b.memenuhi?'<span class="pill p-in">Profit positif</span>':'<span class="pill p-out">Tidak ada profit</span>'):(b.memenuhi?'<span class="pill p-in">Memenuhi target</span>':`<span class="pill p-warn">Kurang ${b.target-b.peserta} peserta</span>`)}</td></tr>`}).join('')}
+ </tbody><tfoot><tr><td colspan="7">Total fee marketing yang cair</td><td class="num">${nn(C.total)}</td><td></td></tr></tfoot></table></div>`:'<div class="empty">Tidak ada batch yang mulai di bulan ini.</div>'}</div>
+ <div class="card"><h2>Pembagian ke karyawan</h2>
+ ${C.pen.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>Jabatan</th><th class="num">Persentase</th><th class="num">Bruto</th><th class="num">PPh 21</th><th class="num">Diterima</th><th></th></tr></thead><tbody>
+ ${C.pen.map((x,i)=>`<tr><td><b>${esc(x.nama)}</b></td><td>${esc(x.jabatan||'')}</td><td class="num">${String(x.persen).replace('.',',')}%</td><td class="num">${nn(x.bruto)}</td><td class="num">${x.pph?'('+nn(x.pph)+')':'–'}</td><td class="num"><b>${nn(x.neto)}</b></td><td><button class="btn sm" onclick="fmSlip(${i})">Slip PDF</button></td></tr>`).join('')}
+ </tbody><tfoot><tr><td colspan="3">Total</td><td class="num">${nn(bagi)}</td><td class="num">${nn(C.pen.reduce((s,x)=>s+x.pph,0))}</td><td class="num">${nn(C.pen.reduce((s,x)=>s+x.neto,0))}</td><td></td></tr></tfoot></table></div>`:`<div class="empty">Belum ada penerima. ${ed?'Tambahkan di Pengaturan fee.':''}</div>`}
+ ${r.cair&&!C.locked&&C.total>0&&C.pen.length?`<div class="row" style="margin-top:12px"><label for="fm-kas" class="mut" style="font-size:13px">Dibayar dari</label><select id="fm-kas">${kasOpts((KAS.filter(k=>!k.arsip).sort((x,y)=>saldo(y.id)-saldo(x.id))[0]||{}).id)}</select><button class="btn pri" onclick="fmAjukan()">Ajukan pembayaran fee marketing ${lbl}</button><span class="mut" style="font-size:12.5px">Dibayarkan ${rp(C.pen.reduce((s,x)=>s+x.neto,0))} ke karyawan. PPh 21 ${rp(C.pen.reduce((s,x)=>s+x.pph,0))} dicatat sebagai utang pajak untuk disetor.</span></div>`:''}
+ ${C.pd&&C.pd.status==='Disetujui'&&r.cair?`<div class="row" style="margin-top:12px"><a class="btn pri" style="text-decoration:none" href="#pengajuan">Cairkan di Pengajuan Dana</a></div>`:''}
+ <p class="note" style="margin:12px 0 0">Aturan hitung: batch <b>in-house</b> = ${String(S.ihtPct).replace('.',',')}% × profit batch (pendapatan − biaya batch, termasuk fee rekom). Batch <b>reguler</b> = jumlah peserta yang sumbernya ${S.sumber.join(' / ')} × tarif skema, dan hanya bisa cair kalau total peserta batch memenuhi target minimal. Setelah diajukan, angka bulan itu terkunci; kalau Direktur menolak, bulan itu bisa diubah lagi.</p></div>`};
+function fmSetView(ed){const S=fmSet(),dis=ed?'':'disabled',sumP=S.penerima.reduce((s,x)=>s+(+x.persen||0),0);
+ return `<div class="card"><h2>Pengaturan fee marketing ${ed?'':'<small>hanya Admin Keuangan dan Direktur yang bisa mengubah</small>'}</h2>
+ <div class="grid g2"><div><div class="kpi"><span class="l">Tarif per peserta (batch reguler)</span></div>
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Skema</th><th class="num">Tarif / peserta</th><th class="num">Target min.</th>${ed?'<th></th>':''}</tr></thead><tbody>
+  ${S.skema.map(k=>`<tr><td><input aria-label="Nama skema" value="${esc(k.nama)}" style="width:120px" ${dis} onchange="fmSkSet('${k.id}','nama',this.value)"></td><td class="num"><input aria-label="Tarif" inputmode="numeric" value="${k.tarif}" style="width:110px;text-align:right" ${dis} onchange="fmSkSet('${k.id}','tarif',this.value)"></td><td class="num"><input aria-label="Target minimal" type="number" min="0" value="${k.target}" style="width:64px" ${dis} onchange="fmSkSet('${k.id}','target',this.value)"></td>${ed?`<td><button class="btn sm danger" onclick="fmSkDel('${k.id}')">Hapus</button></td>`:''}</tr>`).join('')}
+  </tbody></table></div>${ed?`<button class="btn sm" style="margin-top:8px" onclick="fmSkAdd()">+ Tambah skema</button>`:''}
+  <p class="mut" style="font-size:12px">Target minimal di sini jadi nilai awal. Target tiap batch bisa diubah langsung di tabel batch.</p></div>
+ <div><div class="form">
+  <div class="field"><label for="fs-iht">Batch in-house: % dari profit</label><input id="fs-iht" type="number" min="0" step="0.5" value="${S.ihtPct}" ${dis} onchange="fmSetVal('ihtPct',this.value)"></div>
+  <div class="field"><label for="fs-pph">Potongan PPh 21 (%)</label><input id="fs-pph" type="number" min="0" step="0.5" value="${S.pph}" ${dis} onchange="fmSetVal('pph',this.value)"></div>
+  <div class="field full"><label>Peserta yang dihitung fee marketing (berdasarkan sumber pendaftar)</label><div class="row">${SRC_J.map(j=>`<label class="row" style="font-size:13px;gap:6px"><input type="checkbox" ${S.sumber.includes(j)?'checked':''} ${dis} onchange="fmSumber('${j}',this.checked)"> ${j}</label>`).join('')}</div></div></div></div></div>
+ <h2 style="margin-top:16px">Penerima fee marketing <small>total ${String(sumP).replace('.',',')}%${sumP<100?' · sisa '+(100-sumP)+'% tetap di perusahaan':''}</small></h2>
+ <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Nama</th><th>Jabatan</th><th class="num">Persentase</th>${ed?'<th></th>':''}</tr></thead><tbody>
+ ${S.penerima.map(x=>`<tr><td><input aria-label="Nama" value="${esc(x.nama)}" ${dis} onchange="fmPen('${x.id}','nama',this.value)"></td><td><input aria-label="Jabatan" value="${esc(x.jabatan||'')}" ${dis} onchange="fmPen('${x.id}','jabatan',this.value)"></td><td class="num"><input aria-label="Persen" type="number" min="0" max="100" step="0.5" value="${x.persen}" style="width:80px" ${dis} onchange="fmPen('${x.id}','persen',this.value)"></td>${ed?`<td><button class="btn sm danger" onclick="fmPenDel('${x.id}')">Hapus</button></td>`:''}</tr>`).join('')||'<tr><td colspan="4" class="mut">Belum ada penerima.</td></tr>'}
+ </tbody></table></div>
+ ${ed?`<div class="row" style="margin-top:10px"><input id="fp-nama" placeholder="Nama" style="min-width:160px"><input id="fp-jab" placeholder="Jabatan, mis. Manajer Marketing" style="min-width:200px"><input id="fp-pct" type="number" min="0" max="100" step="0.5" placeholder="%" style="width:80px"><button class="btn pri" onclick="fmPenAdd()">Tambah penerima</button><span class="err" id="fp-err"></span></div>`:''}
+ <p class="mut" style="font-size:12px;margin:8px 0 0">Perubahan pengaturan berlaku untuk bulan yang belum diajukan. Bulan yang sudah diajukan memakai angka saat diajukan.</p></div>`}
+function fmSetVal(k,v){fmSetEdit()[k]=Math.max(0,+v||0);audit('Mengubah pengaturan fee marketing ('+k+')');render()}
+function fmSumber(j,on){const s=fmSetEdit();s.sumber=on?[...new Set([...s.sumber,j])]:s.sumber.filter(x=>x!==j);audit('Mengubah sumber peserta fee marketing');render()}
+function fmSkSet(id,k,v){const s=fmSetEdit(),x=s.skema.find(q=>q.id===id);if(!x)return;x[k]=k==='nama'?(v.trim()||x.nama):Math.max(0,parseInt(String(v).replace(/\D/g,''))||0);audit('Mengubah skema fee '+x.nama);render()}
+function fmSkAdd(){const s=fmSetEdit();s.skema.push({id:'S'+uid(),nama:'Skema baru',tarif:0,target:10});render()}
+function fmSkDel(id){const s=fmSetEdit();s.skema=s.skema.filter(x=>x.id!==id);audit('Menghapus skema fee');render()}
+function fmPen(id,k,v){const s=fmSetEdit(),x=s.penerima.find(q=>q.id===id);if(!x)return;if(k==='persen'){const n=Math.max(0,+v||0),other=s.penerima.filter(q=>q.id!==id).reduce((a,q)=>a+(+q.persen||0),0);if(other+n>100){toast('Total persentase tidak boleh lebih dari 100%.');render();return}x.persen=n}else x[k]=v.trim();audit('Mengubah penerima fee marketing '+x.nama);render()}
+function fmPenAdd(){const nm=$('fp-nama').value.trim(),pct=+$('fp-pct').value||0,e=$('fp-err'),s=fmSetEdit();if(!nm||!pct){e.textContent='Isi nama dan persentase.';return}
+ if(s.penerima.reduce((a,q)=>a+(+q.persen||0),0)+pct>100){e.textContent='Total persentase tidak boleh lebih dari 100%.';return}
+ s.penerima.push({id:'P'+uid(),nama:nm,jabatan:$('fp-jab').value.trim(),persen:pct});audit('Menambah penerima fee marketing '+nm+' '+pct+'%');render()}
+function fmPenDel(id){const s=fmSetEdit();s.penerima=s.penerima.filter(x=>x.id!==id);audit('Menghapus penerima fee marketing');render()}
+function fmDocEdit(bln){let d=fmDoc(bln);if(!d){d={id:'FM-'+bln,bulan:bln,cair:{}};FM.push(d)}if(!d.cair)d.cair={};return d}
+function fmCair(kode,on){fmDocEdit(fmBln).cair[kode]=on;render()}
+function fmSkema(kode,v){const p=PLT.find(q=>q.kode===kode);p.skema=v;const sk=fmSk(v);if(sk&&!p.targetMin)p.targetMin=sk.target;audit('Mengatur skema batch '+kode);render()}
+function fmTarget(kode,v){const p=PLT.find(q=>q.kode===kode);p.targetMin=Math.max(0,+v||0);audit('Mengatur target minimal batch '+kode);render()}
+function fmAjukan(){const C=fmCalc(fmBln),lbl=BLNF[+fmBln.slice(5)-1]+' '+fmBln.slice(0,4);if(!C.total||!C.pen.length)return;const k=KAS.find(x=>x.id===($('fm-kas')||{}).value)||KAS.find(x=>!x.arsip);if(!k){toast('Belum ada kas.');return}
+ const neto=C.pen.reduce((s,x)=>s+x.neto,0),pph=C.pen.reduce((s,x)=>s+x.pph,0),no=pdNo(),d=fmDocEdit(fmBln);
+ Object.assign(d,{rows:C.rows,pen:C.pen,total:C.total,pph:C.pph,pphRp:pph,neto,pd:no,tgl:today,by:meUser().nama});
+ PD.unshift({no,tgl:today,judul:'Fee marketing karyawan '+lbl,oleh:meUser().nama+' ('+ROLE+')',plt:'',kas:k.id,coa:'6-1110',n:neto,butuh:addDays(today,5),status:'Diajukan',rinci:C.pen.map(x=>x.nama+' ('+x.persen+'%): '+rp(x.neto)).join('; ')+'. Total fee '+rp(C.total)+', PPh 21 '+rp(pph)+'.',fm:d.id});
+ audit('Mengajukan fee marketing '+lbl+' '+rp(neto));toast('Pengajuan '+no+' fee marketing '+lbl+' dikirim ke Direktur.');render()}
+/* rekap & slip PDF */
+async function fmPdfHead(doc,title,sub){const P=SET.perusahaan||{},W=doc.internal.pageSize.getWidth(),M=15,blue=[11,111,191],ink=[16,35,58],mut=[91,110,130];
+ try{doc.addImage(await imgData('assets/logo-dark.png'),'PNG',M,12,58,8.6)}catch(e){}
+ const hdrW=W-2*M-64,lh=3.7;doc.setFontSize(8.5);doc.setFont('helvetica','bold');doc.setTextColor(...ink);let hy=13;doc.splitTextToSize(String(P.nama||''),hdrW).forEach(t=>{doc.text(t,W-M,hy,{align:'right'});hy+=lh});
+ doc.setFont('helvetica','normal');doc.setTextColor(...mut);[P.alamat,P.npwp?'NPWP '+P.npwp:''].filter(Boolean).forEach(t=>doc.splitTextToSize(String(t),hdrW).forEach(l=>{doc.text(l,W-M,hy,{align:'right'});hy+=lh}));
+ const y0=Math.max(25,hy+1);doc.setDrawColor(...blue);doc.setLineWidth(0.6);doc.line(M,y0,W-M,y0);
+ doc.setFont('helvetica','bold');doc.setFontSize(14);doc.setTextColor(...blue);doc.text(title,M,y0+8);doc.setFontSize(11);doc.setTextColor(...ink);doc.text(sub,M,y0+15);doc.setFont('helvetica','normal');return y0+21}
+async function fmPdf(){if(!window.jspdf){toast('Pembuat PDF belum termuat.');return}const C=fmCalc(fmBln),lbl=BLNF[+fmBln.slice(5)-1]+' '+fmBln.slice(0,4),doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}),M=15,f=n=>'Rp '+Math.round(n).toLocaleString('id-ID');
+ let y=await fmPdfHead(doc,'REKAP FEE MARKETING','Bulan '+lbl);const st={fontSize:8.5,cellPadding:1.8,textColor:[16,35,58],lineColor:[216,227,238],lineWidth:0.1},hs={fillColor:[234,243,251],textColor:[16,35,58],fontStyle:'bold'};
+ doc.autoTable({startY:y,margin:{left:M,right:M},head:[['Batch','Tipe / skema','Peserta','Dari CS','Target','Dasar hitung','Fee','Cair']],body:C.rows.map(b=>[b.kode+'\n'+b.nama,b.tipe+' / '+b.skema,b.peserta,b.cs,b.tipe==='IHT'?'-':b.target,b.dasar.replace('×','x'),f(b.fee),b.cair?'Ya':'Tidak']),foot:[[{content:'Total fee marketing yang cair',colSpan:6,styles:{halign:'right'}},f(C.total),'']],styles:st,headStyles:hs,footStyles:hs,columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},6:{halign:'right'}}});
+ doc.autoTable({startY:doc.lastAutoTable.finalY+7,margin:{left:M,right:M},head:[['Nama','Jabatan','%','Bruto','PPh 21','Diterima']],body:C.pen.map(x=>[x.nama,x.jabatan||'',String(x.persen).replace('.',',')+'%',f(x.bruto),f(x.pph),f(x.neto)]),
+  foot:[[{content:'Total',colSpan:3,styles:{halign:'right'}},f(C.pen.reduce((s,x)=>s+x.bruto,0)),f(C.pen.reduce((s,x)=>s+x.pph,0)),f(C.pen.reduce((s,x)=>s+x.neto,0))]],styles:st,headStyles:hs,footStyles:hs,columnStyles:{2:{halign:'right'},3:{halign:'right'},4:{halign:'right'},5:{halign:'right'}}});
+ doc.save('Rekap fee marketing '+lbl+'.pdf');audit('Mengunduh rekap fee marketing '+lbl)}
+async function fmSlip(i){if(!window.jspdf){toast('Pembuat PDF belum termuat.');return}const C=fmCalc(fmBln),x=C.pen[i],lbl=BLNF[+fmBln.slice(5)-1]+' '+fmBln.slice(0,4),doc=new window.jspdf.jsPDF({unit:'mm',format:'a5',orientation:'landscape'}),M=15,f=n=>'Rp '+Math.round(n).toLocaleString('id-ID'),P=SET.perusahaan||{};
+ let y=await fmPdfHead(doc,'SLIP FEE MARKETING','Bulan '+lbl);
+ doc.autoTable({startY:y,margin:{left:M,right:M},theme:'plain',body:[['Nama',x.nama],['Jabatan',x.jabatan||'-'],['Total fee marketing bulan ini',f(C.total)],['Bagian ('+String(x.persen).replace('.',',')+'%)',f(x.bruto)],['Potongan PPh 21 ('+String(C.pph).replace('.',',')+'%)','-'+f(x.pph)],['Diterima',f(x.neto)]],styles:{fontSize:10,cellPadding:1.6,textColor:[16,35,58]},columnStyles:{0:{cellWidth:70},1:{halign:'right'}},didParseCell:d=>{if(d.row.index===5)d.cell.styles.fontStyle='bold'}});
+ const W=doc.internal.pageSize.getWidth(),yy=doc.lastAutoTable.finalY+10;doc.setFontSize(9.5);doc.text((P.kota||'Jakarta')+', '+tgF(today),W-M-30,yy,{align:'center'});doc.text('Admin Keuangan',W-M-30,yy+24,{align:'center'});
+ doc.save('Slip fee marketing '+x.nama+' '+lbl+'.pdf');audit('Mengunduh slip fee marketing '+x.nama+' '+lbl)}
+
+/* ---------- sambungan: menu, akses, pengingat, jurnal ---------- */
+TITLES.rutin=['Tagihan Rutin','BPJS, internet, hosting, domain, dan tagihan berkala lain'];
+TITLES.fee=['Fee Marketing Bulanan','Rekap fee marketing per bulan dan pembagian ke karyawan'];
+MENU.forEach(g=>{if(g[0]==='Dokumen')g[1].push(['rutin','Tagihan Rutin','']);if(g[0]==='Pelatihan')g[1].splice(2,0,['fee','Fee Marketing','']) });
+ROLES['General Manager'].views.push('fee');
+const _reminders0=reminders;
+reminders=function(){const r=_reminders0(),R=ROLES[ROLE];
+ if(R.cair||ROLE==='Direktur')RUTIN.filter(t=>t.aktif!==false).forEach(t=>rtOpen(t).forEach(x=>{if(x.st==='Diajukan'&&!R.approve)return;if(x.st==='Disetujui'&&!R.cair)return;
+  const lbl=BLNF[+x.per.slice(5)-1]+' '+x.per.slice(0,4);
+  r.push({lv:x.d>0?'high':'mid',t:(x.st==='Disetujui'?'Siap dicairkan: ':x.st==='Diajukan'?'Tagihan rutin menunggu persetujuan: ':x.d>0?'Tagihan rutin terlambat: ':'Tagihan rutin jatuh tempo: ')+esc(t.nama)+' '+lbl,d:(t.vendor?esc(t.vendor)+' · ':'')+'jatuh tempo '+tg(x.due)+(x.d>0?' (telat '+x.d+' hari)':x.d===0?' (hari ini)':' ('+(-x.d)+' hari lagi)')+(t.nominal?' · perkiraan '+rp(t.nominal):''),go:x.st==='Diajukan'||x.st==='Disetujui'?"location.hash='pengajuan'":"location.hash='rutin'",btn:x.st==='Disetujui'?'Cairkan':x.st==='Diajukan'?'Tinjau':'Ajukan bayar'})}));
+ return r.filter(x=>{const m=/location\.hash='([a-z-]+)'/.exec(x.go||'');return !m||can(m[1])}).sort((a,b)=>({high:0,mid:1,low:2}[a.lv]-{high:0,mid:1,low:2}[b.lv]))};
+const _journal0=journal;
+journal=function(){const fresh=!(_JC&&_JC.rc===RC),J=_journal0();if(!fresh||J._fm)return J;J._fm=1;
+ FM.forEach(d=>{const p=d.pd&&PD.find(q=>q.no===d.pd);if(!p||p.status!=='Dicairkan'||!d.pphRp)return;const t=(TRX.find(x=>(x.ket||'').startsWith('Pencairan '+p.no))||{}).tgl;if(!t)return;
+  J.push({t,a:'6-1110',v:Math.round(d.pphRp),r:'PPh 21 fee marketing'},{t,a:'2-1301',v:-Math.round(d.pphRp),r:'PPh 21 fee marketing'})});return J};
+function ensureCoa(){if(!ROLES[ROLE]||!ROLES[ROLE].kelola)return;if(!COA.some(c=>c[0]==='6-1110')){COA.push(['6-1110','Fee Marketing Karyawan','Beban Operasional']);COA.sort((a,b)=>a[0]<b[0]?-1:1)}}
+const _derive0=derive;derive=function(){_derive0();ensureCoa()};
+
+/* koleksi baru */
+COLS.push('rutin','fm','fmset');
+const _getCol0=getCol,_setCol0=setCol;
+getCol=function(c){return c==='rutin'?RUTIN:c==='fm'?FM:c==='fmset'?FMS:_getCol0(c)};
+setCol=function(c,v){if(c==='rutin')RUTIN=v;else if(c==='fm')FM=v;else if(c==='fmset')FMS=v;else _setCol0(c,v)};
 
 boot();

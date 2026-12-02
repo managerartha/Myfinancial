@@ -23,6 +23,9 @@ const COLLECTIONS = [
     'utang' => ['tgl', 'tglBayar'],
     'rab'   => [],
     'rabk'  => [],
+    'rutin' => [],
+    'fm'    => [],
+    'fmset' => [],
 ];
 
 class RuleError extends Exception {}
@@ -59,6 +62,9 @@ function check_op(string $c, ?array $old, ?array $new, array $u, string $lock): 
             break;
         case 'trx': case 'trf': case 'inv': case 'kw': case 'kom': case 'utang':
             if (!$f['cair']) deny('Hanya Admin Keuangan yang bisa mencatat transaksi keuangan.');
+            break;
+        case 'rutin': case 'fm': case 'fmset':
+            if (!$f['kelola']) deny('Hanya Admin Keuangan dan Direktur yang bisa mengubah data ini.');
             break;
         case 'items':
             if (!$f['cair'] && !$f['gm']) deny('Kamu tidak punya akses mengubah persediaan.');
