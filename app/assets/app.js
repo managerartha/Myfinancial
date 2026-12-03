@@ -1235,7 +1235,7 @@ function detailPes(x,p,r){const iv=pesInvs(x),sisa=netTot(x)-paid(x);
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Invoice</th><th class="num">Nilai</th><th class="num">PPh 23</th><th class="num">Ditagih</th><th class="num">Dibayar</th><th>Status</th></tr></thead><tbody>
   ${iv.map(v=>`<tr><td class="mono">${v.no}<div class="mut" style="font-family:var(--f-ui)">${v.jenis==='Penuh'?'Invoice penuh':v.jenis}</div></td><td class="num">${nn(v.gross)}</td><td class="num">${v.pph?'('+nn(v.pph)+')':'–'}</td><td class="num"><b>${nn(v.net)}</b></td><td class="num">${nn(v.paid)}</td><td><span class="pill ${v.paid>=v.net?'p-in':v.paid?'p-tr':'p-warn'}">${v.paid>=v.net?'Lunas':v.paid?'Sebagian':'Belum'}</span></td></tr>`).join('')}
   </tbody></table></div>
-  ${r.cair?`<div class="row" style="margin-top:10px"><button class="btn" onclick="setOpen=!setOpen;lcOpen='';render()">${setOpen?'Tutup pengaturan':'Atur harga & invoice'}</button><button class="btn" onclick="lcOpen=lcOpen==='pindah'?'':'pindah';setOpen=false;render()">${lcOpen==='pindah'?'Tutup':'Pindah batch'}</button><button class="btn danger" onclick="lcOpen=lcOpen==='batal'?'':'batal';setOpen=false;render()">${lcOpen==='batal'?'Tutup':'Batalkan / refund'}</button></div>`:''}
+  ${r.cair?`<div class="row" style="margin-top:10px"><button class="btn" onclick="setOpen=!setOpen;lcOpen='';render()">${setOpen?'Tutup pengaturan':'Atur harga & invoice'}</button><button class="btn" onclick="lcOpen=lcOpen==='pindah'?'':'pindah';setOpen=false;render()">${lcOpen==='pindah'?'Tutup':'Pindah batch'}</button><button class="btn danger" onclick="lcOpen=lcOpen==='batal'?'':'batal';setOpen=false;render()">${lcOpen==='batal'?'Tutup':'Batalkan / refund'}</button>${pesDelOk(x)?`<button class="btn danger" onclick="pesDel('${x.id}')">Hapus peserta</button>`:''}</div>`:''}
   ${setOpen&&r.cair?setPanel(x,p):''}${lcOpen==='pindah'&&r.cair?pindahPanel(x):''}${lcOpen==='batal'&&r.cair?batalPanel(x):''}
   ${(x.riwayat||[]).length?`<div class="note" style="margin-top:10px">${x.riwayat.map(h=>`${tg(h.tgl)} · ${esc(h.t)}${h.ket?' · '+esc(h.ket):''}${h.inv?' · invoice lama '+h.inv.join(', ')+' dibatalkan':''}`).join('<br>')}</div>`:''}
   <h2 style="margin-top:16px">Pembayaran</h2>
@@ -2218,5 +2218,12 @@ async function uploadPdf(f){const img=BUKTI_IMG.test(f.type)||/\.(jpe?g|png|webp
  window.addEventListener('dragleave',e=>{if(!e.relatedTarget)clr()});
  window.addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e);clr();if(!z)return;const inp=document.getElementById(z.dataset.drop),f=e.dataTransfer.files;if(!inp||!f.length)return;
   try{const dt=new DataTransfer();dt.items.add(f[0]);inp.files=dt.files}catch(err){}inp.dispatchEvent(new Event('change',{bubbles:true}));toast('File '+f[0].name+' dipilih.')})})();
+
+/* ---------- hapus peserta (salah input / sudah batal & direfund sebelum pakai sistem) ---------- */
+function pesDelOk(x){return ROLES[ROLE].cair&&!x.batal&&!(x.riwayat||[]).length&&!KOM.some(k=>k.ref===x.id||k.pes===x.id)&&!PD.some(p=>p.refund===x.id)&&!x.bayar.some(b=>lockErr(b.tgl))}
+function pesDel(id){const x=PES.find(p=>p.id===id);if(!x||!pesDelOk(x))return;const byKas={};x.bayar.forEach(b=>{byKas[b.kas]=(byKas[b.kas]||0)+b.n});
+ const ks=Object.entries(byKas).map(([k,n])=>rp(n)+' dari '+kasN(k).replace(/&amp;/g,'&')).join(', ');
+ if(!confirm('Hapus peserta '+x.nama+' dari '+x.plt+'?\n\nPakai ini hanya untuk salah input, atau peserta yang sudah batal dan direfund SEBELUM mulai pakai sistem.\nUntuk pembatalan baru, pakai tombol "Batalkan / refund".'+(ks?'\n\nPembayaran yang tercatat ikut terhapus, jadi saldo kas berkurang: '+ks+'.':'')))return;
+ PES.splice(PES.indexOf(x),1);selPes=null;audit('Menghapus peserta '+x.nama+' ('+x.plt+')'+(ks?', pembayaran terhapus: '+ks:''));toast('Peserta '+x.nama+' dihapus.'+(ks?' Saldo kas berkurang '+ks+'.':''));render()}
 
 boot();
