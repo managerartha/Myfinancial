@@ -754,7 +754,7 @@ function invOpname(){const id=$('io-item').value,i=ITEMS.find(x=>x.id===id),f=$(
 
 /* ---------- TANDA TANGAN PEMILIK AKUN ---------- */
 const SIG_DEMO='data:image/svg+xml;base64,'+btoa('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="100" viewBox="0 0 300 100"><path d="M20 70 C 40 20, 60 20, 62 55 S 80 85, 95 45 S 120 20, 128 60 C 132 80, 150 30, 170 50 S 200 70, 215 40 C 225 25, 240 60, 280 35" fill="none" stroke="#10233A" stroke-width="3" stroke-linecap="round"/><path d="M40 82 L 250 78" fill="none" stroke="#10233A" stroke-width="1.5" stroke-linecap="round"/></svg>');
-const userBy=id=>USERS.find(u=>u.id===id)||USERS.find(u=>u.id===3);
+const userBy=id=>USERS.find(u=>u.id===id)||USERS.find(u=>u.peran==='Admin Keuangan'&&u.aktif)||USERS.find(u=>u.id===CUR)||USERS[0]||{nama:'',peran:'',ttd:null};
 function sigBlock(by,pre){const u=userBy(by||3);return `${pre}<div class="sp" style="display:flex;align-items:center;justify-content:center">${u.ttd?`<img src="${u.ttd}" alt="Tanda tangan ${esc(u.nama)}" style="max-height:54px;max-width:170px">`:''}</div><b>${esc(u.nama)}</b><div style="color:#777">${u.peran}</div>`}
 let sigDraw=false,sigDirty=false;
 function sigInit(){const c=$('sig-c');if(!c)return;const x=c.getContext('2d');x.lineWidth=2.4;x.lineCap='round';x.lineJoin='round';x.strokeStyle='#10233A';sigDirty=false;
@@ -2142,5 +2142,50 @@ const LG_SVG=`<svg class="lg-ill" viewBox="0 0 420 300" role="img"><title>Ilustr
 <circle cx="292" cy="246" r="20" fill="#f5a524"/><circle cx="292" cy="246" r="14" fill="#ffc83d"/><text x="292" y="251" font-size="13" text-anchor="middle" fill="#b86e00" font-family="sans-serif" font-weight="800">Rp</text></g>
 <g transform="translate(36 70)"><path d="M0 36a34 30 0 0 1 68 0Z" fill="#2ee59d"/><rect x="-6" y="34" width="80" height="8" rx="4" fill="#1fbf80"/><rect x="29" y="4" width="10" height="30" rx="4" fill="#1fbf80"/></g>
 <g fill="#ffffff" opacity=".7"><circle cx="356" cy="58" r="4"/><circle cx="380" cy="96" r="2.5"/><circle cx="52" cy="40" r="3"/></g></svg>`;
+
+/* =====================================================================
+   IMPOR TRANSAKSI ARUS KAS DARI EXCEL (Admin Keuangan)
+   ===================================================================== */
+let tiOpen=false,tiRows=null,tiName='';
+const TI_HDR=['Tanggal','Kas','Jenis','Akun','Keterangan','Batch','Nominal','Ke Kas'];
+const tiKey=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+function tiKas(v){const s=String(v||'').trim().toLowerCase();if(!s)return null;return KAS.find(k=>k.nama.toLowerCase()===s||k.id.toLowerCase()===s)||null}
+function tiPlt(v){const s=String(v||'').trim().toLowerCase();if(!s)return {p:null};const ex=PLT.find(p=>p.kode.toLowerCase()===s);if(ex)return {p:ex};
+ const w=s.split(/\s+/).filter(Boolean),m=PLT.filter(p=>{const t=(p.kode+' '+p.nama).toLowerCase();return w.every(x=>t.includes(x))});
+ return m.length===1?{p:m[0]}:{err:m.length?'Batch "'+v+'" cocok dengan '+m.length+' batch, tulis kode batchnya':'Batch "'+v+'" tidak ditemukan'}}
+function tiParse(m){const g=(...ks)=>{for(const k of ks)if(m[k]!==undefined&&m[k]!=='')return m[k];return''};
+ const tgl=toIso(g('tanggal','tgl')),jr=tiKey(g('jenis')),jenis=jr.startsWith('masuk')||jr==='terima'?'masuk':jr.startsWith('keluar')||jr==='kirim'?'keluar':(jr.startsWith('transfer')||jr.startsWith('pindah'))?'transfer':'';
+ const n=Math.round(Math.abs(typeof g('nominal')==='number'?g('nominal'):parseFloat(String(g('nominal')).replace(/[^\d,.-]/g,'').replace(/\./g,'').replace(',','.'))||0));
+ const kas=tiKas(g('kas')),ke=tiKas(g('kekas','tujuan')),akunRaw=String(g('akun','coa')).trim(),akun=(akunRaw.match(/^\d-\d{4}/)||[''])[0],bt=tiPlt(g('batch','pelatihan'));
+ const r={tgl,jenis,n,kas:kas&&kas.id,ke:ke&&ke.id,coa:akun,plt:bt.p?bt.p.kode:'',ket:String(g('keterangan','ket')).trim(),raw:{kas:g('kas'),ke:g('kekas','tujuan'),akun:akunRaw,batch:g('batch','pelatihan')}};
+ if(!tgl)r.err='Tanggal kosong/tidak terbaca (pakai dd/mm/yyyy)';else if(tgl<dataMulai())r.err='Sebelum tanggal mulai pakai sistem ('+tgF(dataMulai())+')';else if(lockErr(tgl))r.err='Periode sudah ditutup buku';
+ else if(!jenis)r.err='Jenis harus Masuk, Keluar, atau Transfer';else if(!n)r.err='Nominal kosong';else if(!kas)r.err='Kas "'+r.raw.kas+'" tidak ditemukan';else if(kas.arsip)r.err='Kas '+kas.nama+' sudah diarsipkan';
+ else if(jenis==='transfer'&&!ke)r.err='Ke Kas "'+r.raw.ke+'" tidak ditemukan';else if(jenis==='transfer'&&ke.id===kas.id)r.err='Kas asal dan tujuan sama';
+ else if(jenis!=='transfer'&&!COA.some(c=>c[0]===akun))r.err='Akun "'+akunRaw+'" belum ada di COA';else if(jenis!=='transfer'&&COA_OFF.has(akun))r.err='Akun '+akun+' nonaktif';
+ else if(jenis!=='transfer'&&KAS.some(k=>k.coa===akun))r.err='Akun lawan tidak boleh akun kas, pakai jenis Transfer';else if(bt.err)r.err=bt.err;
+ else if(jenis==='transfer'?TRF.some(t=>t.tgl===tgl&&t.dari===r.kas&&t.ke===r.ke&&+t.n===n):TRX.some(t=>t.tgl===tgl&&t.kas===r.kas&&t.coa===akun&&(jenis==='masuk'?+t.masuk:+t.keluar)===n&&(t.ket||'')===r.ket))r.err='Sudah ada transaksi yang sama (mungkin sudah pernah diimpor)';
+ return r}
+function tiRead(f){if(!f)return;if(!window.XLSX){toast('Pembaca file Excel belum termuat. Coba lagi sebentar.');return}const csv=/\.csv$/i.test(f.name);tiName=f.name;
+ f.arrayBuffer().then(buf=>{try{const wb=XLSX.read(buf,{type:'array',cellDates:true,raw:csv});const ws=wb.Sheets[wb.SheetNames[0]];
+  const rows=XLSX.utils.sheet_to_json(ws,{defval:'',raw:true}).map(o=>{const m={};Object.keys(o).forEach(k=>m[tiKey(k)]=o[k]);return m}).filter(m=>Object.values(m).some(v=>v!==''));
+  tiRows=rows.map(tiParse);const seen=new Set();tiRows.forEach(r=>{if(r.err)return;const k=[r.tgl,r.jenis,r.kas,r.ke,r.coa,r.n,r.ket].join('|');if(seen.has(k))r.warn='Baris kembar di file ini, periksa lagi';seen.add(k)});render()}catch(e){toast('File tidak bisa dibaca: '+e.message)}})}
+function tiImport(){const ok=(tiRows||[]).filter(r=>!r.err);if(!ok.length)return;let a=0,b=0;
+ ok.forEach(r=>{if(r.jenis==='transfer'){TRF.push({tgl:r.tgl,dari:r.kas,ke:r.ke,n:r.n,ket:r.ket||'Perpindahan dana'});b++}else{TRX.push({tgl:r.tgl,kas:r.kas,coa:r.coa,ket:r.ket||coaN(r.coa),plt:r.plt,masuk:r.jenis==='masuk'?r.n:0,keluar:r.jenis==='keluar'?r.n:0});a++}});
+ audit('Mengimpor '+a+' transaksi kas dan '+b+' perpindahan dana dari '+tiName);toast(a+' transaksi dan '+b+' perpindahan dana diimpor.');tiRows=null;tiOpen=false;render()}
+function tiTemplate(){if(!window.XLSX){toast('Pembaca file Excel belum termuat.');return}const k=(KAS.find(x=>!x.arsip)||{nama:'Rekening Induk'}).nama,k2=(KAS.filter(x=>!x.arsip)[1]||{nama:'Kas Kecil'}).nama;
+ const ws=XLSX.utils.aoa_to_sheet([TI_HDR,['01/12/2026',k,'Keluar','6-1105','Biaya admin bank','',2500,''],['01/12/2026',k,'Keluar','5-1101','Honor narasumber','PLT-2611-01',2000000,''],['01/12/2026',k,'Masuk','7-1101','Bunga bank','',15000,''],['01/12/2026',k,'Transfer','','Isi kas kecil','',1000000,k2]]);
+ const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Transaksi');XLSX.writeFile(wb,'Format impor arus kas.xlsx')}
+function tiPanel(){const ok=(tiRows||[]).filter(r=>!r.err),bad=(tiRows||[]).filter(r=>r.err),sIn=ok.filter(r=>r.jenis==='masuk').reduce((s,r)=>s+r.n,0),sOut=ok.filter(r=>r.jenis==='keluar').reduce((s,r)=>s+r.n,0);
+ return `<div class="card"><h2>Impor transaksi dari Excel <small>untuk banyak transaksi sekaligus</small><button class="btn sm" onclick="tiTemplate()">Unduh format</button></h2>
+ <p class="mut" style="font-size:12.5px;margin:0 0 10px">Kolom: <b>${TI_HDR.join(', ')}</b>. Jenis diisi Masuk, Keluar, atau Transfer. Kas dan Ke Kas ditulis persis seperti di Kelola Kas. Akun ditulis kodenya (mis. 6-1105). Batch boleh kosong, atau diisi kode batch / kata kunci nama batch. Perpindahan dana cukup ditulis sekali di kas pengirim.</p>
+ <div class="row"><input type="file" id="ti-file" accept=".xlsx,.xls,.csv" onchange="tiRead(this.files[0])">${tiRows?`<span class="mut">${esc(tiName)}: ${tiRows.length} baris, <b class="in">${ok.length} siap</b>${bad.length?`, <b class="out">${bad.length} bermasalah</b>`:''}</span>`:''}</div>
+ ${tiRows?`<div class="tbl-wrap" style="margin-top:10px"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun / ke kas</th><th>Keterangan</th><th>Batch</th><th class="num">Nominal</th><th>Status</th></tr></thead><tbody>
+ ${tiRows.map(r=>`<tr${r.err?' style="background:var(--out-soft)"':''}><td class="num">${r.tgl?tg(r.tgl):'–'}</td><td>${r.kas?kasN(r.kas):esc(r.raw.kas)}</td><td>${r.jenis||'–'}</td><td>${r.jenis==='transfer'?'→ '+(r.ke?kasN(r.ke):esc(r.raw.ke)):'<span class="mono">'+esc(r.coa||r.raw.akun)+'</span> '+(r.coa?coaN(r.coa):'')}</td><td>${esc(r.ket)}</td><td class="mono">${r.plt||esc(r.raw.batch||'')}</td><td class="num">${nn(r.n)}</td><td>${r.err?'<span class="out" style="font-size:12.5px">'+esc(r.err)+'</span>':r.warn?'<span class="pill p-warn">'+esc(r.warn)+'</span>':'<span class="pill p-in">Siap</span>'}</td></tr>`).join('')}
+ </tbody></table></div>
+ <div class="row" style="margin-top:12px">${ok.length?`<button class="btn pri" onclick="tiImport()">Impor ${ok.length} transaksi</button>`:''}<button class="btn" onclick="tiRows=null;render()">Batal</button><span class="mut" style="font-size:12.5px">Masuk ${rp(sIn)} · Keluar ${rp(sOut)}${bad.length?' · baris bermasalah tidak ikut diimpor, perbaiki filenya lalu upload lagi':''}</span></div>`:''}</div>`}
+const _arusKas0=VIEWS['arus-kas'];
+VIEWS['arus-kas']=()=>{let h=_arusKas0();if(!ROLES[ROLE].cair)return h;
+ h=h.replace('<button class="btn pri" onclick="addOpen=!addOpen;render()">',`<button class="btn" onclick="tiOpen=!tiOpen;tiRows=null;render()">${tiOpen?'Tutup impor':'Impor Excel'}</button><button class="btn pri" onclick="addOpen=!addOpen;render()">`);
+ if(tiOpen){const i=h.indexOf('</div></div>')+12;h=h.slice(0,i)+tiPanel()+h.slice(i)}return h};
 
 boot();

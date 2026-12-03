@@ -97,6 +97,9 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 - RAB bisa **disimpan sebagai template** dan dipakai lagi oleh semua pengguna.
 - Tombol **Unduh PDF** menyimpan RAB lengkap (kop perusahaan, rincian biaya, pajak, fee, laba bersih, dan tanda tangan penyusun) sebagai berkas PDF.
 
+## Impor transaksi arus kas dari Excel
+Menu **Kas → Arus Kas → Impor Excel** (Admin Keuangan). Kolom: Tanggal, Kas, Jenis (Masuk/Keluar/Transfer), Akun (kode COA), Keterangan, Batch (opsional, kode atau kata kunci nama batch), Nominal, Ke Kas (untuk transfer). Sistem menampilkan pratinjau, menolak baris yang kas/akun/batch-nya tidak dikenal atau sudah pernah diimpor, lalu mengimpor sisanya sekaligus. Format contoh bisa diunduh dari tombol **Unduh format**.
+
 ## Tagihan Rutin
 Menu **Dokumen → Tagihan Rutin** (hanya Direktur dan Admin Keuangan).
 - Isi nama tagihan, jatuh tempo pertama, pengulangan (bulanan, 3 bulan, 6 bulan, tahunan), mulai diingatkan berapa hari sebelumnya, perkiraan nominal, akun biaya, dan kas.
