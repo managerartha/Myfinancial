@@ -730,8 +730,8 @@ VIEWS.persediaan=()=>{const r=ROLES[ROLE],canBuy=r.cair,canUse=r.cair||ROLE==='G
  ${invTab==='stok'?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th>Barang</th><th>Dibebankan ke</th><th class="num">Stok</th><th class="num">Harga rata-rata</th><th class="num">Nilai stok</th><th class="num">Batas minimum</th><th>Status</th></tr></thead><tbody>
   ${ITEMS.map(i=>`<tr><td><b>${esc(i.nama)}</b></td><td>${BKAT[i.kat][1]} <span class="mono mut">${BKAT[i.kat][0]}</span></td><td class="num">${i.stok.toLocaleString('id-ID')} ${i.satuan}</td><td class="num">${nn(i.avg)}</td><td class="num">${nn(i.stok*i.avg)}</td><td class="num">${i.min}</td><td>${i.stok<i.min?'<span class="pill p-warn">Menipis, segera beli</span>':'<span class="pill p-in">Aman</span>'}</td></tr>`).join('')}
   </tbody><tfoot><tr><td colspan="4">Total nilai persediaan</td><td class="num">${nn(nilaiPersediaan())}</td><td colspan="2"></td></tr></tfoot></table></div>`
- :`<div class="tbl-wrap" style="max-height:480px;overflow-y:auto"><table class="tbl"><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Harga</th><th class="num">Nilai</th></tr></thead><tbody>
-  ${MOV.slice().sort((a,b)=>a.tgl<b.tgl?1:-1).map(m=>`<tr><td class="num">${tg(m.tgl)}</td><td>${esc(itemN(m.item))}</td><td>${m.jenis==='beli'?'<span class="pill p-in">Pembelian</span>':m.jenis==='pakai'?'<span class="pill p-tr">Dipakai batch</span>':'<span class="pill p-warn">Opname</span>'}</td><td>${m.jenis==='pakai'?'<span class="mono">'+m.plt+'</span> '+esc(pltN(m.plt)):esc(m.ket||'')}</td><td class="num in">${m.qty>0?m.qty:''}</td><td class="num out">${m.qty<0?-m.qty:''}</td><td class="num">${nn(m.harga)}</td><td class="num">${nn(Math.abs(m.qty*m.harga))}</td></tr>`).join('')}
+ :`<div class="tbl-wrap" style="max-height:480px;overflow-y:auto"><table class="tbl"><thead><tr><th>Tanggal</th><th>Barang</th><th>Jenis</th><th>Keterangan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num">Harga</th><th class="num">Nilai</th><th></th></tr></thead><tbody>
+  ${MOV.slice().sort((a,b)=>a.tgl<b.tgl?1:-1).map(m=>`<tr><td class="num">${tg(m.tgl)}</td><td>${esc(itemN(m.item))}</td><td>${m.jenis==='beli'?'<span class="pill p-in">Pembelian</span>':m.jenis==='pakai'?'<span class="pill p-tr">Dipakai batch</span>':'<span class="pill p-warn">Opname</span>'}</td><td>${m.jenis==='pakai'?'<span class="mono">'+m.plt+'</span> '+esc(pltN(m.plt)):esc(m.ket||'')}</td><td class="num in">${m.qty>0?m.qty:''}</td><td class="num out">${m.qty<0?-m.qty:''}</td><td class="num">${nn(m.harga)}</td><td class="num">${nn(Math.abs(m.qty*m.harga))}</td><td>${movUndoBtn(m)}</td></tr>`).join('')}
   </tbody></table></div>`}
  <p class="note">Harga rata-rata dihitung ulang setiap ada pembelian baru. Contoh: stok 48 ransel × Rp 85.000, lalu beli 100 ransel × Rp 90.000, maka harga rata-rata jadi Rp 88.378. Barang yang dipakai batch dibebankan dengan harga rata-rata saat itu.</p>`};
 let usePlt='';
@@ -2187,5 +2187,16 @@ const _arusKas0=VIEWS['arus-kas'];
 VIEWS['arus-kas']=()=>{let h=_arusKas0();if(!ROLES[ROLE].cair)return h;
  h=h.replace('<button class="btn pri" onclick="addOpen=!addOpen;render()">',`<button class="btn" onclick="tiOpen=!tiOpen;tiRows=null;render()">${tiOpen?'Tutup impor':'Impor Excel'}</button><button class="btn pri" onclick="addOpen=!addOpen;render()">`);
  if(tiOpen){const i=h.indexOf('</div></div>')+12;h=h.slice(0,i)+tiPanel()+h.slice(i)}return h};
+
+/* ---------- batalkan transaksi persediaan terakhir (salah input) ---------- */
+function movLast(m){const L=MOV.filter(x=>x.item===m.item);return L[L.length-1]===m}
+function movUndoBtn(m){if(!ROLES[ROLE].cair||!movLast(m)||lockErr(m.tgl))return'';const i=MOV.indexOf(m);return `<button class="btn sm danger" onclick="movUndo(${i})">Batalkan</button>`}
+function movUndo(ix){const m=MOV[ix];if(!m||!movLast(m))return;const it=ITEMS.find(x=>x.id===m.item)||{nama:'',satuan:''};
+ const lbl=(m.jenis==='beli'?'pembelian':m.jenis==='awal'?'stok awal':m.jenis==='pakai'?'pemakaian':'opname')+' '+Math.abs(m.qty)+' '+it.satuan+' '+it.nama+' tanggal '+tg(m.tgl);
+ if(!confirm('Batalkan '+lbl+'?'+(m.jenis==='beli'?' Uang '+rp(m.qty*m.harga)+' dikembalikan ke saldo '+kasN(m.kas).replace(/&amp;/g,'&')+'.':'')))return;
+ if(m.jenis==='beli'||m.jenis==='awal'){const s0=it.stok,s1=s0-m.qty;it.avg=s1>0?Math.round((s0*it.avg-m.qty*m.harga)/s1):0;it.stok=Math.max(0,s1);
+  if(m.jenis==='beli'){const t=TRX.findIndex(t=>t.tgl===m.tgl&&t.kas===m.kas&&t.coa==='1-1601'&&+t.keluar===m.qty*m.harga);if(t>=0)TRX.splice(t,1)}}
+ else it.stok-=m.qty;
+ MOV.splice(ix,1);audit('Membatalkan '+lbl);toast('Dibatalkan: '+lbl+'. Silakan catat ulang dengan angka yang benar.');render()}
 
 boot();
