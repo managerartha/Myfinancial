@@ -255,3 +255,9 @@ html{max-width:100%;overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 /* drag & drop bukti */
 .dropz{border:1.5px dashed var(--line);border-radius:10px;padding:10px 12px;transition:background .15s,border-color .15s}
 [data-drop].drag{background:var(--accent-soft);border-color:var(--accent);outline:2px dashed var(--accent);outline-offset:2px;border-radius:10px}
+
+/* kop dokumen (invoice/kuitansi): logo+alamat kiri, judul tetap di kanan */
+.doc .hd{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:16px}
+.doc .hd .co{min-width:0}.doc .hd .co div{font-size:11.5px;line-height:1.45}
+.doc .hd>div:last-child{text-align:right}.doc .hd h3{white-space:nowrap}
+@media (max-width:480px){.doc .hd{gap:10px}.doc .hd img{height:30px!important}.doc .hd h3{font-size:15px;letter-spacing:.08em}.doc .hd .co div{font-size:10.5px}}

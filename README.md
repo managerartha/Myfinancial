@@ -100,6 +100,12 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 ## Impor transaksi arus kas dari Excel
 Menu **Kas → Arus Kas → Impor Excel** (Admin Keuangan). Kolom: Tanggal, Kas, Jenis (Masuk/Keluar/Transfer), Akun (kode COA), Keterangan, Batch (opsional, kode atau kata kunci nama batch), Nominal, Ke Kas (untuk transfer). Sistem menampilkan pratinjau, menolak baris yang kas/akun/batch-nya tidak dikenal atau sudah pernah diimpor, lalu mengimpor sisanya sekaligus. Format contoh bisa diunduh dari tombol **Unduh format**.
 
+## Ubah transaksi, dana belum teridentifikasi, hapus batch
+- **Arus Kas:** tombol **Ubah** di setiap transaksi yang dicatat manual atau diimpor (bisa ubah tanggal, kas, akun, batch, nominal, keterangan, atau hapus). Perpindahan dana juga bisa diubah atau dihapus. Transaksi otomatis (pembayaran peserta, pencairan pengajuan, pembelian persediaan, pelunasan invoice, bayar utang) diubah dari menunya masing-masing.
+- **Dana masuk belum teridentifikasi (akun 2-1501):** buka **Ubah**, lalu **Alihkan ke pembayaran peserta** setelah pengirimnya ketahuan. Kalau bukan dari peserta, cukup ganti akunnya.
+- **Hapus batch:** hanya untuk batch yang belum punya peserta, transaksi, utang, pemakaian persediaan, komisi, invoice, atau pengajuan.
+- **Pendapatan & piutang:** pendapatan batch reguler hanya dihitung dari peserta yang sudah DP/bayar. Piutang hanya untuk batch yang sudah berjalan. Batch yang belum mulai tidak menampilkan laba rugi.
+
 ## Tagihan Rutin
 Menu **Dokumen → Tagihan Rutin** (hanya Direktur dan Admin Keuangan).
 - Isi nama tagihan, jatuh tempo pertama, pengulangan (bulanan, 3 bulan, 6 bulan, tahunan), mulai diingatkan berapa hari sebelumnya, perkiraan nominal, akun biaya, dan kas.

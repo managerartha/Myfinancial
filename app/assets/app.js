@@ -57,19 +57,19 @@ const pltOpts=(sel,all)=>(all?opt('',all,sel):'')+PLT.map(p=>opt(p.kode,p.kode+'
 
 /* ===================== LOGIKA INTI ===================== */
 function allTrx(){
- const rows=TRX.map(t=>({...t,jenis:t.masuk>0?'masuk':'keluar'}));
+ const rows=TRX.map(t=>({...t,jenis:t.masuk>0?'masuk':'keluar',_t:t}));
  TRF.forEach(t=>{
-  rows.push({tgl:t.tgl,kas:t.dari,coa:KAS.find(k=>k.id===t.ke).coa,ket:'Transfer ke '+kasN(t.ke)+' · '+t.ket,plt:'',masuk:0,keluar:t.n,jenis:'transfer'});
-  rows.push({tgl:t.tgl,kas:t.ke,coa:KAS.find(k=>k.id===t.dari).coa,ket:'Transfer dari '+kasN(t.dari)+' · '+t.ket,plt:'',masuk:t.n,keluar:0,jenis:'transfer'});
+  rows.push({tgl:t.tgl,kas:t.dari,coa:KAS.find(k=>k.id===t.ke).coa,ket:'Transfer ke '+kasN(t.ke)+' · '+t.ket,plt:'',masuk:0,keluar:t.n,jenis:'transfer',_f:t});
+  rows.push({tgl:t.tgl,kas:t.ke,coa:KAS.find(k=>k.id===t.dari).coa,ket:'Transfer dari '+kasN(t.dari)+' · '+t.ket,plt:'',masuk:t.n,keluar:0,jenis:'transfer',_f:t});
  });
  PES.forEach(x=>{const p=PLT.find(q=>q.kode===x.plt);x.bayar.forEach(b=>{if(b.verif===false)return;
-  rows.push({tgl:b.tgl,kas:b.kas,coa:'1-1301',ket:b.jenis+' peserta '+x.nama+' · '+(p?p.nama:''),plt:x.plt,masuk:b.n,keluar:0,jenis:'masuk'})})});
+  rows.push({tgl:b.tgl,kas:b.kas,coa:'1-1301',ket:b.jenis+' peserta '+x.nama+' · '+(p?p.nama:''),plt:x.plt,masuk:b.n,keluar:0,jenis:'masuk',_p:x.id})})});
  return rows.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0);
 }
 const saldo=(id,upto)=>(+(KAS.find(k=>k.id===id)||{awal:0}).awal||0)+allTrx().filter(t=>t.kas===id&&(!upto||t.tgl<=upto)).reduce((s,t)=>s+t.masuk-t.keluar,0);
 const totalKas=()=>KAS.reduce((s,k)=>s+saldo(k.id),0);
-const pltPend=p=>batchRevenue(p);
-const pltBiaya=p=>batchCost(p).total;
+const pltPend=p=>pltJalan(p)?batchRevenue(p):0;
+const pltBiaya=p=>pltJalan(p)?batchCost(p).total:0;
 
 /* ===================== NAV ===================== */
 function renderNav(){
@@ -145,8 +145,8 @@ VIEWS['arus-kas']=()=>{
    <div class="full row"><button class="btn pri" onclick="addTrx()">Simpan transaksi</button><span class="err" id="n-err"></span></div>
   </div></div>`:''}
   <div class="sum"><span>${rows.length} transaksi</span><span>Masuk <b class="in">${rp(sIn)}</b></span><span>Keluar <b class="out">${rp(sOut)}</b></span><span>Selisih <b>${rp(sIn-sOut)}</b></span></div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun</th><th>Keterangan</th><th>Pelatihan</th><th class="num">Masuk</th><th class="num">Keluar</th></tr></thead><tbody>
-  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td></tr>`).join('')||'<tr><td colspan="8" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun</th><th>Keterangan</th><th>Pelatihan</th><th class="num">Masuk</th><th class="num">Keluar</th><th></th></tr></thead><tbody>
+  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td><td>${trxAct(t)}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
   </tbody></table></div>`;
 };
 function addTrx(){
@@ -220,37 +220,38 @@ function dl(f){toast('Di versi final tombol ini mengunduh mutasi '+kasN(M.kas)+'
 let selPlt='',pF={bln:'',tipe:'',th:'',q:''};
 const stPill={Selesai:'p-acc',Berjalan:'p-warn',Persiapan:'p-mut'};
 VIEWS.pelatihan=()=>{
- const ps=PLT.filter(p=>(!pF.bln||shareIn(p,pF.bln)>0)&&(!pF.tipe||p.tipe===pF.tipe)&&(!pF.th||(p.mulai||p.bln).startsWith(pF.th))&&(!pF.q||(p.kode+' '+p.nama).toLowerCase().includes(pF.q.toLowerCase())));
+ const ps=PLT.filter(p=>(!pF.bln||shareIn(p,pF.bln)>0)&&(!pF.tipe||p.tipe===pF.tipe)&&(!pF.th||(p.mulai||p.bln).startsWith(pF.th))&&(!pF.q||(p.kode+' '+p.nama+' '+PES.filter(x=>x.plt===p.kode).map(x=>x.nama).join(' ')).toLowerCase().includes(pF.q.toLowerCase())));
  const tp=ps.reduce((s,p)=>s+pltPend(p),0),tb=ps.reduce((s,p)=>s+pltBiaya(p),0),tpes=ps.reduce((s,p)=>s+p.peserta,0);
  const p=PLT.find(x=>x.kode===selPlt);const pend=pltPend(p),bi=pltBiaya(p),lb=pend-bi;
  const linked=allTrx().filter(t=>t.plt===p.kode);
  return `<div class="card"><div class="filters">
   <div class="field"><label for="p-bln">Bulan</label><select id="p-bln" onchange="pF.bln=this.value;render()">${opt('','Semua',pF.bln)+[...new Set(PLT.flatMap(pltMonths))].sort().map(b=>opt(b,BLNF[+b.slice(5)-1]+' '+b.slice(0,4),pF.bln)).join('')}</select></div>
   <div class="field"><label for="p-th">Tahun</label><select id="p-th" onchange="pF.th=this.value;render()">${opt('','Semua',pF.th)+[...new Set(PLT.map(p=>(p.mulai||p.bln).slice(0,4)))].sort().reverse().map(t=>opt(t,t,pF.th)).join('')}</select></div>
-  <div class="field" style="min-width:150px"><label for="p-q">Cari batch</label><input id="p-q" value="${esc(pF.q)}" placeholder="nama atau kode" onchange="pF.q=this.value;render()"></div>
+  <div class="field" style="min-width:150px"><label for="p-q">Cari batch / peserta</label><input id="p-q" value="${esc(pF.q)}" placeholder="nama batch, kode, atau nama peserta" onchange="pF.q=this.value;render()"></div>
   <div class="field"><label for="p-tipe">Tipe</label><select id="p-tipe" onchange="pF.tipe=this.value;render()">${opt('','Publik & IHT',pF.tipe)+opt('Publik','Publik',pF.tipe)+opt('IHT','In-House (IHT)',pF.tipe)}</select></div>
   <div class="sum" style="margin-left:auto"><span>${ps.length} pelatihan</span><span>${tpes} peserta</span><span>Pendapatan <b>${rp(tp)}</b></span><span>Margin <b>${pct(tp-tb,tp)}</b></span></div>
   <button class="btn pri" onclick="pltOpen=!pltOpen;pltEditK=null;render()">${pltOpen&&!pltEditK?'Tutup form':'+ Batch baru'}</button>
  </div></div>
  ${pltOpen?pltForm():''}
  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Kode</th><th>Pelatihan</th><th>Tipe</th><th>Jadwal</th><th class="num">Peserta</th><th class="num">Pendapatan</th><th class="num">Biaya</th><th class="num">Laba</th><th class="num">Margin</th><th>Status</th></tr></thead><tbody>
- ${ps.map(x=>{const a=pltPend(x),b=pltBiaya(x);return `<tr class="click ${x.kode===selPlt?'sel':''}" onclick="selPlt='${x.kode}';render()"><td class="mono">${x.kode}</td><td>${esc(x.nama)}</td><td>${x.tipe}</td><td style="white-space:nowrap">${x.tgl}</td><td class="num">${x.peserta}</td><td class="num">${nn(a)}</td><td class="num">${nn(b)}</td><td class="num"><b>${nn(a-b)}</b></td><td class="num">${b?pct(a-b,a):'–'}</td><td><span class="pill ${stPill[x.status]}">${x.status}</span></td></tr>`}).join('')}
+ ${ps.map(x=>{const a=pltPend(x),b=pltBiaya(x);return `<tr class="click ${x.kode===selPlt?'sel':''}" onclick="selPlt='${x.kode}';render()"><td class="mono">${x.kode}</td><td>${esc(x.nama)}</td><td>${x.tipe}</td><td style="white-space:nowrap">${x.tgl}</td><td class="num">${x.peserta}</td>${pltJalan(x)?`<td class="num">${nn(a)}</td><td class="num">${nn(b)}</td><td class="num"><b>${nn(a-b)}</b></td><td class="num">${b?pct(a-b,a):'–'}</td>`:'<td colspan="4" class="mut" style="text-align:center;font-size:12.5px">belum berjalan</td>'}<td><span class="pill ${stPill[x.status]}">${x.status}</span></td></tr>`}).join('')}
  </tbody><tfoot><tr><td colspan="4">Total</td><td class="num">${tpes}</td><td class="num">${nn(tp)}</td><td class="num">${nn(tb)}</td><td class="num">${nn(tp-tb)}</td><td class="num">${pct(tp-tb,tp)}</td><td></td></tr></tfoot></table></div>
  <div class="split">
-  <div class="card"><h2><span>Laba rugi: ${esc(p.nama)} <small class="mono">${p.kode}</small></span><button class="btn sm" onclick="pltOpen=true;pltEditK='${p.kode}';render();window.scrollTo(0,0)">Ubah data batch</button></h2>
+  <div class="card"><h2><span>Laba rugi: ${esc(p.nama)} <small class="mono">${p.kode}</small></span><span class="row"><button class="btn sm" onclick="pltOpen=true;pltEditK='${p.kode}';render();window.scrollTo(0,0)">Ubah data batch</button><button class="btn sm danger" onclick="pltDel('${p.kode}')">Hapus batch</button></span></h2>
    ${p.status!=='Selesai'?`<div class="row" style="margin:-4px 0 10px"><button class="btn sm" onclick="rsK=rsK==='${p.kode}'?null:'${p.kode}';render()">${rsK===p.kode?'Tutup jadwal ulang':'Jadwalkan ulang batch'}</button></div>`:''}
    ${rsK===p.kode?rsPanel(p):''}
    <div class="mut" style="font-size:12.5px;margin:-6px 0 10px">${p.tipe==='IHT'&&p.klien?esc(p.klien)+' · ':''}${p.tgl}${p.lokasi?' · '+esc(p.lokasi):''}${p.kuota?' · kuota '+p.kuota+' peserta':''}</div>
    ${PES.some(q=>q.plt===p.kode)?`<a class="btn sm" href="#peserta" onclick="selBatch='${p.kode}';selPes=null" style="display:inline-block;margin-bottom:10px;text-decoration:none">Lihat ${p.peserta} peserta & pembayarannya</a>`:''}
+   ${pltJalan(p)?'':`<div class="note" style="margin:0 0 10px">Batch ini belum berjalan (mulai ${p.mulai?tg(p.mulai):p.tgl}). Laba rugi tampil setelah batch dimulai. Biaya yang sudah dibayar di muka tetap tercatat dan akan ikut dihitung saat batch berjalan.</div>`}<div ${pltJalan(p)?'':'hidden'}>
    <table class="tbl lr"><tbody>
     <tr class="sub"><td>Pendapatan</td><td class="num">${rp(pend)}</td></tr>
-    <tr class="ind"><td>${p.peserta} peserta × ${rp(p.harga)} <span class="mono mut">${p.tipe==='IHT'?'4-1102':'4-1101'}</span></td><td class="num">${nn(pend)}</td></tr>
+    <tr class="ind"><td>${p.tipe==='IHT'?p.peserta+' peserta × '+rp(p.harga):PES.filter(x=>x.plt===p.kode&&!x.batal&&paid(x)>0).length+' dari '+p.peserta+' peserta (yang sudah DP/bayar)'} <span class="mono mut">${p.tipe==='IHT'?'4-1102':'4-1101'}</span></td><td class="num">${nn(pend)}</td></tr>
     <tr class="sub"><td>Biaya langsung pelatihan</td><td class="num">${rp(bi)}</td></tr>
     ${batchCost(p).lines.map(x=>`<tr class="ind"><td>${esc(x.l)} <span class="mono mut">${x.a}</span></td><td class="num">${nn(x.v)}</td></tr>`).join('')||'<tr class="ind"><td class="mut">Belum ada biaya tercatat. Biaya masuk ke sini dari transaksi, pengajuan dana, atau utang yang diberi kode batch ini.</td><td></td></tr>'}
     ${ROLES[ROLE].cair||ROLE==='General Manager'?`<tr class="ind"><td colspan="2"><a class="btn sm" style="text-decoration:none" href="#persediaan" onclick="invForm='pakai';usePlt='${p.kode}'">+ Pakai barang dari persediaan</a></td></tr>`:''}
     <tr class="grand"><td>Laba pelatihan</td><td class="num ${lb>=0?'in':'out'}">${rp(lb)}</td></tr>
    </tbody></table>
-   <div class="grid g3" style="margin-top:14px"><div class="kpi"><span class="l">Margin</span><span class="v">${bi?pct(lb,pend):'–'}</span></div><div class="kpi"><span class="l">Biaya / peserta</span><span class="v">${p.peserta?jt(bi/p.peserta):'–'}</span></div><div class="kpi"><span class="l">Laba / peserta</span><span class="v">${p.peserta?jt(lb/p.peserta):'–'}</span></div></div>
+   <div class="grid g3" style="margin-top:14px"><div class="kpi"><span class="l">Margin</span><span class="v">${bi?pct(lb,pend):'–'}</span></div><div class="kpi"><span class="l">Biaya / peserta</span><span class="v">${p.peserta?jt(bi/p.peserta):'–'}</span></div><div class="kpi"><span class="l">Laba / peserta</span><span class="v">${p.peserta?jt(lb/p.peserta):'–'}</span></div></div></div>
    ${(p.jadwalLama||[]).length?`<div class="note" style="margin-top:14px"><b>Riwayat jadwal ulang:</b><br>${p.jadwalLama.map(j=>tg(j.tgl)+' · '+esc(j.dari)+' → '+esc(j.ke)+' · '+esc(j.alasan)).join('<br>')}</div>`:''}
    <h2 style="margin-top:18px">Jadwal & pembagian per bulan <small>${pltDays(p).length} hari${p.hari?' · tanggal dipilih':' · rentang tanggal'}</small></h2>
    <div class="mut" style="font-size:12.5px;margin-bottom:8px">${fmtDaysS(pltDays(p))}</div>
@@ -1538,7 +1539,7 @@ const kasCoa=id=>(KAS.find(k=>k.id===id)||{}).coa;
 const normSign=a=>(a==='1-2201'||/^[234]/.test(a)||a[0]==='7')?-1:1;
 /* Pendapatan batch: publik = harga semua peserta aktif + invoice korporat ke batch itu; IHT = nilai kontrak (harga per peserta × jumlah peserta). */
 function batchRevenue(p){if(p.tipe==='IHT')return (+p.harga||0)*(+p.peserta||0);
- return PES.filter(x=>x.plt===p.kode&&!x.batal).reduce((s,x)=>s+(+x.harga||0),0)+INV.filter(i=>i.plt===p.kode&&!i.awal).reduce((s,i)=>s+i.qty*i.harga,0)}
+ return PES.filter(x=>x.plt===p.kode&&!x.batal&&paid(x)>0).reduce((s,x)=>s+(+x.harga||0),0)+INV.filter(i=>i.plt===p.kode&&!i.awal).reduce((s,i)=>s+i.qty*i.harga,0)}
 function batchCost(p){const by={},lines=[];const add=(a,v,l)=>{if(!v)return;by[a]=(by[a]||0)+v;lines.push({a,v,l})};
  TRX.filter(t=>t.plt===p.kode&&t.coa&&t.coa[0]==='5').forEach(t=>add(t.coa,(+t.keluar||0)-(+t.masuk||0),t.ket));
  MOV.filter(m=>m.jenis==='pakai'&&m.plt===p.kode).forEach(m=>{const it=ITEMS.find(i=>i.id===m.item)||{kat:'perlengkapan',satuan:''};add((BKAT[it.kat]||BKAT.perlengkapan)[0],-m.qty*m.harga,itemN(m.item)+' ('+(-m.qty)+' '+(it.satuan||'')+' × '+nn(m.harga)+', dari persediaan)')});
@@ -1559,7 +1560,7 @@ function journal(){
  TRX.forEach(t=>{const kc=kasCoa(t.kas),amt=(+t.masuk||0)-(+t.keluar||0);if(!kc||!amt)return;L(t.tgl,kc,amt,t.ket);
   L(t.tgl,(t.coa&&t.coa[0]==='5'&&t.plt)?'1-1402':(t.coa||'8-1101'),-amt,t.ket)});
  TRF.forEach(t=>{L(t.tgl,kasCoa(t.ke),+t.n,'Transfer');L(t.tgl,kasCoa(t.dari),-t.n,'Transfer')});
- PES.forEach(x=>{const G=+x.harga||0;L(x.daftar,'1-1301',G,'Tagihan '+x.nama);L(x.daftar,'2-1201',-G,'Tagihan '+x.nama);
+ PES.forEach(x=>{if(!x.batal&&!paid(x))return;const G=+x.harga||0;L(x.daftar,'1-1301',G,'Tagihan '+x.nama);L(x.daftar,'2-1201',-G,'Tagihan '+x.nama);
   let pd=0,last=null;x.bayar.filter(b=>b.verif!==false).forEach(b=>{L(b.tgl,kasCoa(b.kas),b.n,'Bayar '+x.nama);L(b.tgl,'1-1301',-b.n,'Bayar '+x.nama);pd+=b.n;if(!last||b.tgl>last)last=b.tgl});
   let pph=0;if(x.pph23&&last&&pd>=netTot(x)){pph=pesInvs(x).reduce((s,v)=>s+v.pph,0);L(last,'1-1501',pph,'PPh 23 '+x.nama);L(last,'1-1301',-pph,'PPh 23 '+x.nama)}
   if(x.batal){const b=x.batal,rem=Math.max(0,G-pd-pph),R=+b.refund||0;L(b.tgl,'2-1201',G,'Batal '+x.nama);L(b.tgl,'1-1301',-rem,'Batal '+x.nama);L(b.tgl,'2-1202',-R,'Refund '+x.nama);L(b.tgl,'4-1103',-(G-rem-R),'Pembatalan '+x.nama)}});
@@ -2225,5 +2226,87 @@ function pesDel(id){const x=PES.find(p=>p.id===id);if(!x||!pesDelOk(x))return;co
  const ks=Object.entries(byKas).map(([k,n])=>rp(n)+' dari '+kasN(k).replace(/&amp;/g,'&')).join(', ');
  if(!confirm('Hapus peserta '+x.nama+' dari '+x.plt+'?\n\nPakai ini hanya untuk salah input, atau peserta yang sudah batal dan direfund SEBELUM mulai pakai sistem.\nUntuk pembatalan baru, pakai tombol "Batalkan / refund".'+(ks?'\n\nPembayaran yang tercatat ikut terhapus, jadi saldo kas berkurang: '+ks+'.':'')))return;
  PES.splice(PES.indexOf(x),1);selPes=null;audit('Menghapus peserta '+x.nama+' ('+x.plt+')'+(ks?', pembayaran terhapus: '+ks:''));toast('Peserta '+x.nama+' dihapus.'+(ks?' Saldo kas berkurang '+ks+'.':''));render()}
+
+/* =====================================================================
+   REVISI: edit arus kas, alihkan dana tak dikenal, hapus batch,
+   filter bulan & nama peserta, piutang & laba rugi hanya batch berjalan
+   ===================================================================== */
+function pltJalan(p){return !!p&&((p.mulai||(p.bln?p.bln+'-01':''))||'9999')<=today}
+/* ---------- arus kas: ubah / hapus ---------- */
+let trxEd=null,trfEd=null,alh={plt:'',pes:'',jenis:'DP'};
+const TRX_AUTO=[[/^Pelunasan INV/,'dari menu Invoice'],[/^Penerimaan: /,'dari menu Invoice'],[/^Bayar komisi/,'dari Pengajuan Dana'],[/^Pencairan /,'dari Pengajuan Dana'],[/^Bayar utang /,'dari menu Utang Vendor']];
+function trxAuto(t){if(t.coa==='1-1601'&&/^Beli /.test(t.ket||''))return 'dari menu Persediaan';const m=TRX_AUTO.find(([r])=>r.test(t.ket||''));return m?m[1]:''}
+function trxAct(t){if(!ROLES[ROLE].cair)return'';
+ if(t._p)return `<a class="btn sm" style="text-decoration:none" href="#peserta" onclick="selBatch='${t.plt}';selPes='${t._p}';docTab='i0'">Buka</a>`;
+ if(t._f)return lockErr(t._f.tgl)?'':`<button class="btn sm" onclick="trfEd='${t._f.id}';trxEd=null;render();window.scrollTo(0,0)">Ubah</button>`;
+ if(t._t){const a=trxAuto(t._t);if(a)return `<span class="mut" style="font-size:11.5px" title="Transaksi otomatis ${a}">otomatis</span>`;if(lockErr(t._t.tgl))return'';
+  if(!t._t.id)t._t.id=uid();return `<button class="btn sm" onclick="trxEd='${t._t.id}';trfEd=null;alh={plt:'',pes:'',jenis:'DP'};render();window.scrollTo(0,0)">Ubah</button>`}
+ return''}
+function trxEdPanel(){const t=TRX.find(x=>x.id===trxEd);if(!t)return'';const j=+t.masuk>0?'masuk':'keluar',n=j==='masuk'?+t.masuk:+t.keluar;
+ const coas=COA.filter(c=>(!c[0].startsWith('1-1')||c[0]===t.coa)&&(coaActive(c)||c[0]===t.coa)&&!KAS.some(k=>k.coa===c[0]));
+ const tak=t.coa==='2-1501'&&j==='masuk',ps=alh.plt?PES.filter(x=>x.plt===alh.plt&&!x.batal):[];
+ return `<div class="card"><h2>Ubah transaksi <small>${tg(t.tgl)} · ${kasN(t.kas)}</small></h2><div class="form">
+  <div class="field"><label for="e-tgl">Tanggal</label><input type="date" id="e-tgl" value="${t.tgl}"></div>
+  <div class="field"><label for="e-kas">Kas</label><select id="e-kas">${kasOpts(t.kas)}</select></div>
+  <div class="field"><label for="e-jenis">Jenis</label><select id="e-jenis">${opt('keluar','Uang keluar',j)+opt('masuk','Uang masuk',j)}</select></div>
+  <div class="field"><label for="e-coa">Akun (COA)</label><select id="e-coa">${coas.map(c=>opt(c[0],c[0]+' '+c[1],t.coa)).join('')}</select></div>
+  <div class="field"><label for="e-plt">Pelatihan (opsional)</label><select id="e-plt">${pltOpts(t.plt||'','Bukan biaya pelatihan')}</select></div>
+  <div class="field"><label for="e-n">Nominal (Rp)</label><input id="e-n" inputmode="numeric" value="${n}"></div>
+  <div class="field full"><label for="e-ket">Keterangan</label><input id="e-ket" value="${esc(t.ket||'')}"></div>
+  <div class="full row"><button class="btn pri" onclick="trxSave()">Simpan perubahan</button><button class="btn danger" onclick="trxDel()">Hapus transaksi</button><button class="btn" onclick="trxEd=null;render()">Batal</button><span class="err" id="e-err"></span></div></div>
+  ${tak?`<div class="upbox" style="margin-top:14px"><b>Sudah tahu uang ini dari siapa?</b><p class="mut" style="font-size:12.5px;margin:4px 0 10px">Alihkan menjadi pembayaran peserta. Transaksi penampung ini dihapus, lalu pembayaran ${rp(n)} tanggal ${tg(t.tgl)} ke ${kasN(t.kas)} dicatat di peserta yang dipilih (kuitansi terbit otomatis). Kalau ternyata bukan dari peserta, cukup ganti akunnya di atas, misalnya ke 7-1101 Pendapatan Lain-lain.</p>
+   <div class="form"><div class="field"><label for="al-plt">Batch</label><select id="al-plt" onchange="alh.plt=this.value;alh.pes='';render()">${opt('','Pilih batch…',alh.plt)+PLT.slice().sort((a,b)=>(b.mulai||b.bln)<(a.mulai||a.bln)?-1:1).map(p=>opt(p.kode,p.kode+' · '+p.nama,alh.plt)).join('')}</select></div>
+   <div class="field"><label for="al-pes">Peserta</label><select id="al-pes" onchange="alh.pes=this.value">${opt('','Pilih peserta…',alh.pes)+ps.map(x=>opt(x.id,x.nama+' · sisa '+nn(netTot(x)-paid(x)),alh.pes)).join('')}</select></div>
+   <div class="field"><label for="al-jenis">Jenis pembayaran</label><select id="al-jenis" onchange="alh.jenis=this.value">${['DP','Pelunasan','Lunas penuh'].map(o=>opt(o,o,alh.jenis)).join('')}</select></div>
+   <div class="full row"><button class="btn pri" onclick="trxAlih()">Alihkan ke pembayaran peserta</button><span class="err" id="al-err"></span></div></div></div>`:''}</div>`}
+function trxSave(){const t=TRX.find(x=>x.id===trxEd),e=$('e-err');if(!t)return;const tgl=$('e-tgl').value,n=readFileNum('e-n'),j=$('e-jenis').value,ket=$('e-ket').value.trim();
+ if(!tgl||!n||!ket){e.textContent='Isi tanggal, nominal, dan keterangan.';return}const le=lockErr(t.tgl)||lockErr(tgl);if(le){e.textContent=le;return}
+ const old=tg(t.tgl)+' '+kasN(t.kas)+' '+rp(+t.masuk||+t.keluar)+' '+t.coa;
+ Object.assign(t,{tgl,kas:$('e-kas').value,coa:$('e-coa').value,plt:$('e-plt').value,ket,masuk:j==='masuk'?n:0,keluar:j==='keluar'?n:0});
+ audit('Mengubah transaksi kas ('+old+' → '+tg(tgl)+' '+kasN(t.kas)+' '+rp(n)+' '+t.coa+'): '+ket);toast('Transaksi diperbarui.');trxEd=null;render()}
+function trxDel(){const i=TRX.findIndex(x=>x.id===trxEd);if(i<0)return;const t=TRX[i];if(lockErr(t.tgl)){$('e-err').textContent=lockErr(t.tgl);return}
+ if(!confirm('Hapus transaksi "'+t.ket+'" '+rp(+t.masuk||+t.keluar)+'?'))return;TRX.splice(i,1);audit('Menghapus transaksi kas '+tg(t.tgl)+' '+rp(+t.masuk||+t.keluar)+': '+t.ket);toast('Transaksi dihapus.');trxEd=null;render()}
+function trxAlih(){const t=TRX.find(x=>x.id===trxEd),e=$('al-err');if(!t)return;const x=PES.find(q=>q.id===($('al-pes').value||alh.pes));if(!x){e.textContent='Pilih peserta.';return}
+ const n=+t.masuk,sisa=netTot(x)-paid(x);if(n>sisa){e.textContent='Nominal '+rp(n)+' melebihi sisa tagihan '+x.nama+' ('+rp(sisa)+'). Cek lagi pesertanya atau ubah harga peserta dulu.';return}
+ if(lockErr(t.tgl)){e.textContent=lockErr(t.tgl);return}const jenis=$('al-jenis').value;
+ x.bayar.push({kw:mkKw(x),by:meUser().id,jenis,tgl:t.tgl,n,kas:t.kas,verif:true,ket:'Dialihkan dari dana masuk belum teridentifikasi'});TRX.splice(TRX.indexOf(t),1);
+ audit('Mengalihkan dana masuk '+rp(n)+' tanggal '+tg(t.tgl)+' menjadi pembayaran '+jenis+' '+x.nama+' ('+x.plt+')');toast(rp(n)+' sekarang tercatat sebagai pembayaran '+x.nama+'. Kuitansi terbit otomatis.');trxEd=null;render()}
+function trfEdPanel(){const t=TRF.find(x=>x.id===trfEd);if(!t)return'';
+ return `<div class="card"><h2>Ubah perpindahan dana</h2><div class="form">
+  <div class="field"><label for="f-tgl">Tanggal</label><input type="date" id="f-tgl" value="${t.tgl}"></div>
+  <div class="field"><label for="f-dari">Dari kas</label><select id="f-dari">${kasOpts(t.dari)}</select></div>
+  <div class="field"><label for="f-ke">Ke kas</label><select id="f-ke">${kasOpts(t.ke)}</select></div>
+  <div class="field"><label for="f-n">Nominal (Rp)</label><input id="f-n" inputmode="numeric" value="${t.n}"></div>
+  <div class="field full"><label for="f-ket">Keterangan</label><input id="f-ket" value="${esc(t.ket||'')}"></div>
+  <div class="full row"><button class="btn pri" onclick="trfSave()">Simpan perubahan</button><button class="btn danger" onclick="trfDel()">Hapus perpindahan</button><button class="btn" onclick="trfEd=null;render()">Batal</button><span class="err" id="f-err"></span></div></div></div>`}
+function trfSave(){const t=TRF.find(x=>x.id===trfEd),e=$('f-err');if(!t)return;const tgl=$('f-tgl').value,n=readFileNum('f-n'),d=$('f-dari').value,k=$('f-ke').value;
+ if(!tgl||!n){e.textContent='Isi tanggal dan nominal.';return}if(d===k){e.textContent='Kas asal dan tujuan tidak boleh sama.';return}const le=lockErr(t.tgl)||lockErr(tgl);if(le){e.textContent=le;return}
+ Object.assign(t,{tgl,dari:d,ke:k,n,ket:$('f-ket').value.trim()||'Perpindahan dana'});audit('Mengubah perpindahan dana '+kasN(d)+' → '+kasN(k)+' '+rp(n));toast('Perpindahan dana diperbarui.');trfEd=null;render()}
+function trfDel(){const i=TRF.findIndex(x=>x.id===trfEd);if(i<0)return;const t=TRF[i];if(lockErr(t.tgl)){$('f-err').textContent=lockErr(t.tgl);return}
+ if(!confirm('Hapus perpindahan dana '+rp(t.n)+'?'))return;TRF.splice(i,1);audit('Menghapus perpindahan dana '+tg(t.tgl)+' '+rp(t.n));toast('Perpindahan dana dihapus.');trfEd=null;render()}
+const _arusKasR=VIEWS['arus-kas'];
+VIEWS['arus-kas']=()=>{let h=_arusKasR();if(!ROLES[ROLE].cair||(!trxEd&&!trfEd))return h;const i=h.indexOf('</div></div>')+12;return h.slice(0,i)+(trxEd?trxEdPanel():trfEdPanel())+h.slice(i)};
+/* ---------- hapus batch ---------- */
+function pltDelWhy(k){const p=PLT.find(q=>q.kode===k);if(!p)return'Batch tidak ditemukan.';
+ const n=PES.filter(x=>x.plt===k).length;if(n)return'Batch masih punya '+n+' peserta (termasuk yang batal). Pindahkan atau hapus pesertanya dulu.';
+ const used=[[TRX,'transaksi kas'],[UTANG,'utang vendor'],[MOV,'pemakaian persediaan'],[KOM,'komisi'],[INV,'invoice'],[PD,'pengajuan dana']].filter(([c])=>c.some(x=>x.plt===k)).map(x=>x[1]);
+ if(used.length)return'Batch sudah dipakai di '+used.join(', ')+'. Ubah kode batch di data tersebut dulu.';if(lockErr(p.mulai))return lockErr(p.mulai);return''}
+function pltDel(k){const w=pltDelWhy(k);if(w){toast('Batch tidak bisa dihapus. '+w);return}const p=PLT.find(q=>q.kode===k);
+ if(!confirm('Hapus batch '+k+' · '+p.nama+'?'))return;PLT.splice(PLT.indexOf(p),1);if(selPlt===k)selPlt=(PLT[0]||{}).kode;if(selBatch===k)selBatch=(PLT[0]||{}).kode;audit('Menghapus batch '+k+' '+p.nama);toast('Batch '+k+' dihapus.');render()}
+/* ---------- peserta: filter bulan & cari nama peserta ---------- */
+BP.bl=BP.bl||'';BP.pq=BP.pq||'';
+const _batchList0=batchList;
+batchList=function(){return _batchList0().filter(p=>!BP.bl||(p.mulai||p.bln||'').slice(0,7)===BP.bl)};
+const _batchPicker0=batchPicker;
+batchPicker=function(){let h=_batchPicker0();const ms=[...new Set(PLT.map(p=>(p.mulai||p.bln||'').slice(0,7)).filter(m=>m&&(!BP.th||m.startsWith(BP.th))))].sort().reverse();
+ const bl=`<div class="field"><label for="bp-bl">Bulan mulai</label><select id="bp-bl" onchange="BP.bl=this.value;batchPick()">${opt('','Semua',BP.bl)+ms.map(m=>opt(m,BLNF[+m.slice(5)-1]+' '+m.slice(0,4),BP.bl)).join('')}</select></div>`;
+ h=h.replace('<div class="field" style="min-width:150px"><label for="bp-q">',bl+'<div class="field" style="min-width:150px"><label for="bp-q">');
+ const q=BP.pq.trim().toLowerCase(),hit=q?PES.filter(x=>x.nama.toLowerCase().includes(q)).slice(0,30):[];
+ h+=`<div class="field" style="min-width:180px"><label for="bp-pq">Cari nama peserta</label><input id="bp-pq" value="${esc(BP.pq)}" placeholder="semua batch" oninput="clearTimeout(window._pqT);window._pqT=setTimeout(()=>{BP.pq=this.value;render();const e=$('bp-pq');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length)}},350)"></div>`;
+ if(q)h+=`<div style="flex-basis:100%"><div class="mut" style="font-size:12.5px;margin-bottom:6px">${hit.length?hit.length+' peserta cocok "'+esc(BP.pq)+'", klik untuk membuka':'Tidak ada peserta bernama "'+esc(BP.pq)+'"'}</div><div class="row" style="flex-wrap:wrap;gap:6px">${hit.map(x=>{const p=PLT.find(z=>z.kode===x.plt)||{};return `<button class="btn sm" onclick="BP.st='semua';BP.th='';BP.bl='';BP.q='';selBatch='${x.plt}';selPes='${x.id}';BP.pq='';render()">${esc(x.nama)} <span class="mut">· ${esc(p.nama||x.plt)}${x.batal?' · batal':''}</span></button>`}).join('')}</div></div>`;
+ return h};
+/* ---------- piutang: hanya batch yang sudah berjalan & peserta yang sudah bertransaksi ---------- */
+const _piutangRows0=piutangRows;
+piutangRows=function(){return _piutangRows0().filter(r=>{const p=PLT.find(q=>q.kode===r.plt);if(p&&!pltJalan(p))return false;if(r.pes){const x=PES.find(q=>q.id===r.pes);if(x&&!x.batal&&!paid(x))return false}return true})};
 
 boot();
