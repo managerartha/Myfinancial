@@ -161,23 +161,28 @@ function act_commit(): void {
     json_out(state($u));
 }
 
-/* ---------------- Berkas (bukti transfer PDF) ---------------- */
+/* ---------------- Berkas (bukti transfer PDF/gambar) ---------------- */
 function act_upload(): void {
     $u = require_user();
     if (!flags($u['peran'])['cair']) fail('Hanya Admin Keuangan yang bisa mengunggah bukti pembayaran.', 403);
     $f = $_FILES['file'] ?? null;
     if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('Berkas gagal diunggah. Ukuran maksimal 5 MB.');
     if ($f['size'] > 5 * 1048576) fail('Ukuran berkas maksimal 5 MB.');
-    $head = (string)file_get_contents($f['tmp_name'], false, null, 0, 5);
-    if ($head !== '%PDF-') fail('Berkas harus PDF.');
+    // Jenis berkas ditentukan dari isi berkas (bukan dari nama), supaya aman.
+    $head = (string)file_get_contents($f['tmp_name'], false, null, 0, 12);
+    if (strncmp($head, '%PDF-', 5) === 0) { $mime = 'application/pdf'; $ext = 'pdf'; }
+    elseif (strncmp($head, "\xFF\xD8\xFF", 3) === 0) { $mime = 'image/jpeg'; $ext = 'jpg'; }
+    elseif (strncmp($head, "\x89PNG\r\n\x1A\n", 8) === 0) { $mime = 'image/png'; $ext = 'png'; }
+    elseif (strncmp($head, 'RIFF', 4) === 0 && substr($head, 8, 4) === 'WEBP') { $mime = 'image/webp'; $ext = 'webp'; }
+    else fail('Berkas harus PDF atau gambar (JPG, PNG, WEBP).');
     $id = rand_id(16);
-    $rel = 'uploads/' . date('Y/m') . '/' . $id . '.pdf';
+    $rel = 'uploads/' . date('Y/m') . '/' . $id . '.' . $ext;
     $abs = app_root() . '/storage/' . $rel;
     if (!is_dir(dirname($abs))) mkdir(dirname($abs), 0750, true);
     if (!move_uploaded_file($f['tmp_name'], $abs)) fail('Berkas gagal disimpan di server.', 500);
     $nama = mb_substr(preg_replace('/[^\w .()-]+/u', '_', (string)$f['name']), 0, 200);
     db()->prepare('INSERT INTO files (id, nama, mime, size, path, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, NOW())')
-        ->execute([$id, $nama, 'application/pdf', (int)$f['size'], $rel, $u['id']]);
+        ->execute([$id, $nama, $mime, (int)$f['size'], $rel, $u['id']]);
     json_out(['id' => $id, 'nama' => $nama, 'size' => (int)$f['size']]);
 }
 

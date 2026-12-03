@@ -1190,7 +1190,7 @@ let selBatch='',selPes=null,upOpen=false,upRows=null,addOpenP=false,docTab='i0',
 const HDR=['Nama','Instansi','No HP','Email','Didaftarkan Oleh','Harga','Potong PPh 23','Invoice DP','Tgl DP','Nominal DP','Tgl Pelunasan','Nominal Pelunasan','Kas'];
 const stP={Lunas:'p-in',DP:'p-tr','Belum bayar':'p-mut'};
 const kb=s=>s<1048576?Math.max(1,Math.round(s/1024))+' KB':(s/1048576).toFixed(1).replace('.',',')+' MB';
-const chip=b=>b.bukti?`<button class="file" data-id="${esc(b.bukti.id||'')}" data-n="${esc(b.bukti.nama)}" onclick="event.stopPropagation();buktiInfo(this)" title="${esc(b.bukti.nama)} · ${kb(b.bukti.size)}"><b>PDF</b><span>${esc(b.bukti.nama)}</span></button>`:'<span class="pill p-out">tanpa bukti</span>';
+const chip=b=>b.bukti?`<button class="file" data-id="${esc(b.bukti.id||'')}" data-n="${esc(b.bukti.nama)}" onclick="event.stopPropagation();buktiInfo(this)" title="${esc(b.bukti.nama)} · ${kb(b.bukti.size)}"><b>${/\.(jpe?g|png|webp|heic)$/i.test(b.bukti.nama)?'IMG':'PDF'}</b><span>${esc(b.bukti.nama)}</span></button>`:'<span class="pill p-out">tanpa bukti</span>';
 function buktiInfo(el){toast('Bukti '+el.dataset.n+' tersimpan. Di versi final file PDF bisa dibuka dan diunduh dari server.')}
 const payCell=b=>b?`<div style="white-space:nowrap">${tg(b.tgl)} · <b class="num">${nn(b.n)}</b></div><div style="margin-top:3px">${chip(b)}</div>`:'<span class="mut">–</span>';
 const batchOpts=()=>PLT.filter(p=>p.status!=='Selesai'||PES.some(x=>x.plt===p.kode)).map(p=>opt(p.kode,p.kode+' · '+p.nama+' ('+p.status+')',selBatch)).join('');
@@ -1240,14 +1240,14 @@ function detailPes(x,p,r){const iv=pesInvs(x),sisa=netTot(x)-paid(x);
   ${(x.riwayat||[]).length?`<div class="note" style="margin-top:10px">${x.riwayat.map(h=>`${tg(h.tgl)} · ${esc(h.t)}${h.ket?' · '+esc(h.ket):''}${h.inv?' · invoice lama '+h.inv.join(', ')+' dibatalkan':''}`).join('<br>')}</div>`:''}
   <h2 style="margin-top:16px">Pembayaran</h2>
   ${x.bayar.map((b,j)=>`<div class="pd"><div class="t"><span><b>${b.jenis}</b> · ${tg(b.tgl)} · ${kasN(b.kas)}</span><b class="num">${rp(b.n)}</b></div>
-   <div class="row" style="justify-content:space-between"><div class="row">${chip(b)}${b.bukti||!r.cair?'':`<label class="btn sm" for="ab-${j}">Lampirkan PDF</label><input type="file" id="ab-${j}" accept="application/pdf,.pdf" hidden onchange="attachB('${x.id}',${j},this.files[0])">`}</div>
+   <div class="row" style="justify-content:space-between"><div class="row" ${b.bukti||!r.cair?'':`data-drop="ab-${j}"`}>${chip(b)}${b.bukti||!r.cair?'':`<label class="btn sm" for="ab-${j}">Lampirkan bukti</label><input type="file" id="ab-${j}" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic" hidden onchange="attachB('${x.id}',${j},this.files[0])">`}</div>
    <div class="row"><span class="pill p-in">Tercatat · kuitansi terbit</span>${r.cair?`<button class="btn sm danger" onclick="batalPay('${x.id}',${j})">Batalkan</button>`:''}</div></div></div>`).join('')||'<p class="mut">Belum ada pembayaran.</p>'}
   ${sisa>0&&r.cair?`<h2 style="margin-top:16px">Catat pembayaran & upload bukti</h2><div class="form">
    <div class="field"><label for="y-jenis">Jenis</label><select id="y-jenis">${['DP','Pelunasan','Lunas penuh'].map(o=>opt(o,o,nx[0])).join('')}</select></div>
    <div class="field"><label for="y-tgl">Tanggal transfer</label><input type="date" id="y-tgl" value="${today}"></div>
    <div class="field"><label for="y-n">Nominal diterima (Rp)</label><input id="y-n" inputmode="numeric" value="${nx[1]}"></div>
    <div class="field"><label for="y-kas">Masuk ke kas</label><select id="y-kas">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select></div>
-   <div class="field full"><label for="y-file">Bukti transfer (PDF, maks. 5 MB)</label><input type="file" id="y-file" accept="application/pdf,.pdf"></div>
+   <div class="field full dropz" data-drop="y-file"><label for="y-file">Bukti transfer (PDF, JPG, PNG · maks. 5 MB) <span class="mut" style="font-weight:400">tarik & lepas file ke sini</span></label><input type="file" id="y-file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic"></div>
    <div class="full row"><button class="btn pri" onclick="savePay('${x.id}')">Simpan pembayaran</button><span class="err" id="y-err"></span></div>
    ${x.pph23?'<div class="full note">Peserta ini dipotong PPh 23, jadi nominal yang ditransfer sudah 98% dari nilai invoice. Minta bukti potong PPh 23 ke perusahaannya.</div>':''}
   </div>`:sisa>0?'<p class="note" style="margin-top:12px">Pembayaran dan bukti transfer diinput oleh Admin Keuangan.</p>':'<p class="note" style="margin-top:12px">Tagihan peserta ini sudah lunas.</p>'}
@@ -2198,5 +2198,25 @@ function movUndo(ix){const m=MOV[ix];if(!m||!movLast(m))return;const it=ITEMS.fi
   if(m.jenis==='beli'){const t=TRX.findIndex(t=>t.tgl===m.tgl&&t.kas===m.kas&&t.coa==='1-1601'&&+t.keluar===m.qty*m.harga);if(t>=0)TRX.splice(t,1)}}
  else it.stok-=m.qty;
  MOV.splice(ix,1);audit('Membatalkan '+lbl);toast('Dibatalkan: '+lbl+'. Silakan catat ulang dengan angka yang benar.');render()}
+
+/* ---------- bukti transfer: PDF atau gambar, bisa drag & drop ---------- */
+const BUKTI_IMG=/^image\//,BUKTI_EXT=/\.(pdf|jpe?g|png|webp|heic|heif)$/i;
+function pdfErr(f){if(!f)return'Lampirkan bukti transfer (PDF atau foto/screenshot).';
+ const img=BUKTI_IMG.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name),pdf=f.type==='application/pdf'||/\.pdf$/i.test(f.name);
+ if(!img&&!pdf)return'File harus PDF atau gambar (JPG, PNG).';if(pdf&&f.size>5*1048576)return'Ukuran PDF maksimal 5 MB.';if(img&&f.size>25*1048576)return'Ukuran gambar terlalu besar (maks. 25 MB).';return''}
+function shrinkImg(f){return new Promise((ok,no)=>{const url=URL.createObjectURL(f),im=new Image();
+ im.onload=()=>{const max=2000,k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  const g=c.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  c.toBlob(b=>b?ok(new File([b],f.name.replace(/\.[^.]+$/,'')+'.jpg',{type:'image/jpeg'})):no(new Error('Gambar gagal diproses.')),'image/jpeg',0.85)};
+ im.onerror=()=>{URL.revokeObjectURL(url);no(new Error('Format gambar ini tidak bisa dibaca browser. Simpan sebagai JPG atau PNG, lalu coba lagi.'))};im.src=url})}
+async function uploadPdf(f){const img=BUKTI_IMG.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+ if(img&&(f.size>1.5*1048576||!/^image\/(jpeg|png|webp)$/.test(f.type)))f=await shrinkImg(f);
+ if(f.size>5*1048576)throw new Error('Ukuran file maksimal 5 MB.');const fd=new FormData();fd.append('file',f);return api('upload',fd)}
+(function(){const zone=e=>e.target&&e.target.closest&&e.target.closest('[data-drop]'),hasF=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+ let cur=null;const clr=()=>{if(cur){cur.classList.remove('drag');cur=null}};
+ window.addEventListener('dragover',e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e);if(z!==cur){clr();if(z){z.classList.add('drag');cur=z}}e.dataTransfer.dropEffect=z?'copy':'none'});
+ window.addEventListener('dragleave',e=>{if(!e.relatedTarget)clr()});
+ window.addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e);clr();if(!z)return;const inp=document.getElementById(z.dataset.drop),f=e.dataTransfer.files;if(!inp||!f.length)return;
+  try{const dt=new DataTransfer();dt.items.add(f[0]);inp.files=dt.files}catch(err){}inp.dispatchEvent(new Event('change',{bubbles:true}));toast('File '+f[0].name+' dipilih.')})})();
 
 boot();

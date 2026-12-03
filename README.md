@@ -1,6 +1,6 @@
 # Sistem Keuangan Artha Safety Indonesia
 
-Aplikasi web keuangan internal: kas & arus kas, perpindahan dana, COA, batch pelatihan, peserta & pembayaran (bukti PDF), invoice & kuitansi otomatis, piutang, utang vendor, pengajuan dana dengan persetujuan Direktur, persediaan, komisi & referral, fee marketing bulanan, tagihan rutin, RAB, margin, neraca & laba rugi, tutup buku, serta cadangan data.
+Aplikasi web keuangan internal: kas & arus kas, perpindahan dana, COA, batch pelatihan, peserta & pembayaran (bukti PDF atau foto), invoice & kuitansi otomatis, piutang, utang vendor, pengajuan dana dengan persetujuan Direktur, persediaan, komisi & referral, fee marketing bulanan, tagihan rutin, RAB, margin, neraca & laba rugi, tutup buku, serta cadangan data.
 
 - **Teknologi:** PHP 8.0+ dan MySQL/MariaDB. Tidak perlu Node.js, Composer, atau terminal.
 - **Berkas siap pasang:** `dist/keuangan-artha.zip`
