@@ -2609,4 +2609,41 @@ COLS.push('abat');
 const _getColB=getCol,_setColB=setCol;
 getCol=function(c){return c==='abat'?ABAT:_getColB(c)};setCol=function(c,v){if(c==='abat')ABAT=v;else _setColB(c,v)};
 
+/* ---------- filter di jendela rincian (arsip & buku besar) ---------- */
+let DF={q:'',bln:'',dari:'',sd:''};
+function rfMatch(x,txt){const q=DF.q.trim().toLowerCase();if(q&&!q.split(/\s+/).every(w=>txt.toLowerCase().includes(w)))return false;
+ if(DF.bln&&!x.tgl.startsWith(DF.bln))return false;if(DF.dari&&x.tgl<DF.dari)return false;if(DF.sd&&x.tgl>DF.sd)return false;return true}
+function rfBar(list,fn){const ms=[...new Set(list.map(x=>x.tgl.slice(0,7)))].sort();
+ return `<div class="filters" style="margin-bottom:10px"><div class="field" style="flex:1;min-width:180px"><label for="rf-q">Cari nama / keterangan</label><input id="rf-q" value="${esc(DF.q)}" placeholder="mis. Medisa, p3k, BANK/06858" oninput="clearTimeout(window._rfT);window._rfT=setTimeout(()=>{DF.q=this.value;${fn}()},250)"></div>
+  <div class="field"><label for="rf-bln">Bulan</label><select id="rf-bln" onchange="DF.bln=this.value;${fn}()">${opt('','Semua',DF.bln)+ms.map(m=>opt(m,BLNF[+m.slice(5)-1]+' '+m.slice(0,4),DF.bln)).join('')}</select></div>
+  <div class="field"><label for="rf-dari">Dari tanggal</label><input type="date" id="rf-dari" value="${DF.dari}" onchange="DF.dari=this.value;${fn}()"></div>
+  <div class="field"><label for="rf-sd">Sampai</label><input type="date" id="rf-sd" value="${DF.sd}" onchange="DF.sd=this.value;${fn}()"></div>
+  <button class="btn sm" onclick="DF={q:'',bln:'',dari:'',sd:''};['rf-q','rf-dari','rf-sd'].forEach(i=>{const e=$(i);if(e)e.value=''});const b=$('rf-bln');if(b)b.value='';${fn}()">Reset</button></div>`}
+/* arsip */
+const adetTxt=x=>x.akun+' '+x.ket+' '+x.dari;
+function adetRows(){return ADET?ADET.L.filter(x=>rfMatch(x,adetTxt(x))):[]}
+function adetFill(){const L=adetRows(),asli=ADET.asli,td=L.reduce((s,x)=>s+x.d,0),tk=L.reduce((s,x)=>s+x.k,0),tb=$('adet-tb'),tf=$('adet-tf'),info=$('adet-n');if(!tb)return;
+ tb.innerHTML=L.map(x=>`<tr><td class="num" style="white-space:nowrap">${tg(x.tgl)}</td><td style="font-size:12px">${x.dari==='Kledo'?'<span class="pill p-mut">Kledo</span>':'<span class="pill p-acc">Sistem</span>'}</td>${asli?'':`<td style="font-size:12px">${x.dari==='Kledo'?esc(x.akun):'–'}</td>`}<td style="font-size:12.5px;min-width:220px">${esc(x.ket)}</td><td class="num">${x.d?nn(x.d):''}</td><td class="num">${x.k?nn(x.k):''}</td></tr>`).join('')||`<tr><td colspan="6" class="mut">Tidak ada transaksi yang cocok.</td></tr>`;
+ tf.innerHTML=`<tr><td colspan="${asli?3:4}">Total ${L.length} transaksi · nilai ${rp(ADET.sg*(td-tk))}</td><td class="num">${nn(td)}</td><td class="num">${nn(tk)}</td></tr>`;info.textContent=L.length+' dari '+ADET.L.length+' transaksi'}
+const _arsDet0=arsDet;
+arsDet=async function(key,y,mode,gab){DF={q:'',bln:'',dari:'',sd:''};await _arsDet0(key,y,mode,gab);if(!ADET)return;ADET.asli=mode==='asli'||key[0]==='?';
+ const m=[...document.querySelectorAll('.modal-bg .modal')].pop();if(!m)return;const tw=m.querySelector('.tbl-wrap');const tb=tw.querySelector('tbody'),tf=tw.querySelector('tfoot');tb.id='adet-tb';tf.id='adet-tf';
+ tw.insertAdjacentHTML('beforebegin',rfBar(ADET.L,'adetFill')+'<div class="mut" id="adet-n" style="font-size:12.5px;margin-bottom:6px"></div>');adetFill()};
+arsDetXlsx=function(){if(!ADET||!window.XLSX)return;const L=adetRows(),f=[DF.q&&'cari "'+DF.q+'"',DF.bln,DF.dari&&'dari '+DF.dari,DF.sd&&'s.d. '+DF.sd].filter(Boolean).join(', ');
+ const aoa=[[ADET.title+' · '+ADET.y+(f?' · filter: '+f:'')],[],['Tanggal','Sumber','Akun Kledo','Keterangan','Debit','Kredit']].concat(L.map(x=>[x.tgl,x.dari,x.dari==='Kledo'?x.akun:'',x.ket,Math.round(x.d)||'',Math.round(x.k)||'']));
+ aoa.push(['','','','Total',Math.round(L.reduce((s,x)=>s+x.d,0)),Math.round(L.reduce((s,x)=>s+x.k,0))]);
+ const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:12},{wch:12},{wch:34},{wch:70},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'Rincian');XLSX.writeFile(wb,'Rincian '+ADET.title.replace(/[\\/:*?"<>|]+/g,'-')+' '+ADET.y+'.xlsx')};
+/* buku besar (neraca & laba rugi) */
+function bbRowsF(){return BB?BB.rows.filter(l=>rfMatch({tgl:l.t},l.r||'')):[]}
+function bbFill(){const tb=$('bb-tb'),tf=$('bb-tf');if(!tb||!BB)return;const R=bbRowsF(),flt=DF.q||DF.bln||DF.dari||DF.sd;let run=BB.awal;const sg=BB.sg;
+ const body=BB.rows.map(l=>{run+=l.v;return {l,run}}).filter(x=>R.includes(x.l)).map(({l,run})=>`<tr><td class="num" style="white-space:nowrap">${tg(l.t)}</td><td style="font-size:12.5px">${esc(l.r||'')}</td><td class="num">${l.v>0?nn(l.v):''}</td><td class="num">${l.v<0?nn(-l.v):''}</td><td class="num">${nn(sg*run)}</td></tr>`).join('');
+ tb.innerHTML=(BB.from&&!BB.pl&&!flt?`<tr><td></td><td><i>Saldo sebelum ${tgF(BB.from)}</i></td><td></td><td></td><td class="num">${nn(sg*BB.awal)}</td></tr>`:'')+(body||'<tr><td colspan="5" class="mut">Tidak ada transaksi yang cocok.</td></tr>');
+ const td=R.reduce((s,l)=>s+(l.v>0?l.v:0),0),tk=R.reduce((s,l)=>s+(l.v<0?-l.v:0),0);tf.innerHTML=`<tr><td colspan="2">Total ${R.length} baris${flt?' (hasil filter)':''}</td><td class="num">${nn(td)}</td><td class="num">${nn(tk)}</td><td class="num">${flt?'':nn(sg*run)}</td></tr>`}
+const _bbOpen0=bbOpen;
+bbOpen=function(a,from,to){DF={q:'',bln:'',dari:'',sd:''};_bbOpen0(a,from,to);if(!BB)return;BB.pl=/^[4-8]/.test(a);const m=[...document.querySelectorAll('.modal-bg .modal')].pop();if(!m)return;const tw=m.querySelector('.tbl-wrap');
+ tw.querySelector('tbody').id='bb-tb';tw.querySelector('tfoot').id='bb-tf';tw.insertAdjacentHTML('beforebegin',rfBar(BB.rows.map(l=>({tgl:l.t})),'bbFill'));bbFill()};
+const _bbXlsx0=bbXlsx;
+bbXlsx=function(){if(!(DF.q||DF.bln||DF.dari||DF.sd))return _bbXlsx0();if(!BB||!window.XLSX)return;const R=bbRowsF();const aoa=[['Rincian akun '+BB.a+' '+coaN(BB.a)+' (hasil filter)'],[],['Tanggal','Keterangan','Debit','Kredit']].concat(R.map(l=>[l.t,l.r||'',l.v>0?Math.round(l.v):'',l.v<0?Math.round(-l.v):'']));
+ const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:12},{wch:60},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'Rincian');XLSX.writeFile(wb,'Rincian akun '+BB.a+'.xlsx')};
+
 boot();
