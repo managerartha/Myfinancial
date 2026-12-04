@@ -2399,9 +2399,9 @@ function arsLRTable(y,mode){const {v,lab}=arsLR(y,mode),secs=arsSecs(mode);let h
  h+=`<tr class="grand"><td>Laba (rugi) bersih</td><td class="num ${lab>=0?'in':'out'}">${rp(lab)}</td></tr>`;rows.push(['Laba (rugi) bersih','',Math.round(lab)]);return {h,rows,lab}}
 function arsNrcTable(asOf,mode){const {v,ld,lb}=arsNrc(asOf,mode);const G=mode==='asli'?[['Aset',a=>a[0]==='1'||(a[0]==='6'&&!akPL(a)),1],['Liabilitas',a=>a[0]==='2'&&!akPL(a),-1],['Ekuitas',a=>a[0]==='3',-1]]:[['Aset',a=>a[0]==='1'||a.startsWith('?1'),1],['Liabilitas',a=>a[0]==='2'||a.startsWith('?2'),-1],['Ekuitas',a=>a[0]==='3'||a.startsWith('?3'),-1]];
  let h='',rows=[],tot={};G.forEach(([t,f,sg])=>{const ks=Object.keys(v).filter(f).filter(a=>Math.abs(v[a])>=1).sort();let s=ks.reduce((x,a)=>x+sg*v[a],0);if(t==='Ekuitas')s+=ld+lb;tot[t]=s;
-  h+=`<tr class="sub"><td>${t}</td><td class="num">${rp(s)}</td></tr>`+ks.map(a=>`<tr class="ind"><td>${arsLbl(a,mode)}</td><td class="num">${nn(sg*v[a])}</td></tr>`).join('')+(t==='Ekuitas'?`<tr class="ind"><td>Laba ditahan (laba tahun-tahun sebelumnya)</td><td class="num">${nn(ld)}</td></tr><tr class="ind"><td>Laba tahun berjalan</td><td class="num">${nn(lb)}</td></tr>`:'');
+  h+=`<tr class="sub"><td>${t}</td><td class="num">${rp(s)}</td></tr>`+ks.map(a=>`<tr class="ind"><td><a href="javascript:void 0" class="bb-link" onclick="arsDetN('${a}','${asOf}','${mode}')">${arsLbl(a,mode)}</a></td><td class="num">${nn(sg*v[a])}</td></tr>`).join('')+(t==='Ekuitas'?`<tr class="ind"><td>Laba ditahan (laba tahun-tahun sebelumnya)</td><td class="num">${nn(ld)}</td></tr><tr class="ind"><td>Laba tahun berjalan</td><td class="num">${nn(lb)}</td></tr>`:'');
   rows.push([t,'',Math.round(s)],...ks.map(a=>['',a+' '+(mode==='asli'?akNm(a):coaNm(a)||kasNameByCoa(a)),Math.round(sg*v[a])]));if(t==='Ekuitas')rows.push(['','Laba ditahan',Math.round(ld)],['','Laba tahun berjalan',Math.round(lb)])});
- const un=Object.keys(v).filter(a=>!G.some(g=>g[1](a))&&Math.abs(v[a])>=1);if(un.length)h+=`<tr class="sub"><td class="out">Belum dipetakan / lain</td><td></td></tr>`+un.map(a=>`<tr class="ind"><td>${arsLbl(a,mode)}</td><td class="num">${nn(v[a])}</td></tr>`).join('');
+ const un=Object.keys(v).filter(a=>!G.some(g=>g[1](a))&&Math.abs(v[a])>=1);if(un.length)h+=`<tr class="sub"><td class="out">Belum dipetakan / lain</td><td></td></tr>`+un.map(a=>`<tr class="ind"><td><a href="javascript:void 0" class="bb-link" onclick="arsDetN('${a}','${asOf}','${mode}')">${arsLbl(a,mode)}</a></td><td class="num">${nn(v[a])}</td></tr>`).join('');
  const sel=Math.round(tot.Aset-tot.Liabilitas-tot.Ekuitas);h+=`<tr class="grand"><td>Liabilitas + Ekuitas</td><td class="num">${rp(tot.Liabilitas+tot.Ekuitas)}</td></tr>`;return {h,rows,ok:Math.abs(sel)<2,sel}}
 function arsXlsx(name,aoa){const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:26},{wch:48},{wch:18},{wch:18},{wch:18}];XLSX.utils.book_append_sheet(wb,ws,'Laporan');XLSX.writeFile(wb,name+'.xlsx')}
 function arsSysPL(y){const v={},m0=dataMulai();journal().forEach(l=>{if(!l.t.startsWith(y)||!sysPL(l.a))return;if(l.t<m0&&!/^(Pendapatan|Biaya) PLT-/.test(l.r||''))return;v[l.a]=(v[l.a]||0)+l.v});return v}
@@ -2645,5 +2645,24 @@ bbOpen=function(a,from,to){DF={q:'',bln:'',dari:'',sd:''};_bbOpen0(a,from,to);if
 const _bbXlsx0=bbXlsx;
 bbXlsx=function(){if(!(DF.q||DF.bln||DF.dari||DF.sd))return _bbXlsx0();if(!BB||!window.XLSX)return;const R=bbRowsF();const aoa=[['Rincian akun '+BB.a+' '+coaN(BB.a)+' (hasil filter)'],[],['Tanggal','Keterangan','Debit','Kredit']].concat(R.map(l=>[l.t,l.r||'',l.v>0?Math.round(l.v):'',l.v<0?Math.round(-l.v):'']));
  const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:12},{wch:60},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'Rincian');XLSX.writeFile(wb,'Rincian akun '+BB.a+'.xlsx')};
+
+/* ---------- arsip: rincian saldo neraca (kumulatif sampai tanggal neraca) ---------- */
+async function arsDetN(key,asOf,mode){const un=key[0]==='?',acc0=un?key.slice(1):key,asli=mode==='asli'||un;
+ const end=asOf+'-'+String(new Date(Date.UTC(+asOf.slice(0,4),+asOf.slice(5),0)).getUTCDate()).padStart(2,'0');
+ const tgt=r=>{const ru=ruleOf(r.acc,r.t);return ru?ru.coa:akCoa(r.acc)};
+ const accs=asli?[acc0]:[...new Set((ARS.sum||[]).map(r=>r.acc).filter(a=>akCoa(a)===key).concat((amapDoc().rules||[]).filter(r=>r.coa===key).map(r=>r.acc)))];
+ let res=[];try{if(accs.length)res=(await api('arsip_rows&limit=20000&sd='+end+'&accs='+encodeURIComponent(accs.join(',')))).rows}catch(e){toast(e.message);return}
+ const L=[];res.forEach(r=>{const o={tgl:r[1],acc:r[2],nm:r[3],src:r[4],kontak:r[5],desk:r[6],ref:r[7],no:r[8],d:+r[9],k:+r[10]};o.t=[o.kontak,o.desk,o.ref,o.no].join(' ').toLowerCase();
+  if(asli||tgt(o)===key)L.push({tgl:o.tgl,dari:'Kledo',akun:o.acc+' '+akNm(o.acc,o.nm),ket:o.src==='Saldo Awal'?'Saldo awal saat mulai Kledo':[o.kontak,o.ref||o.desk].filter(Boolean).join(' · ')+(o.no?' ('+o.no+')':''),d:o.d,k:o.k})});
+ L.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0);const aset=asli?(acc0[0]==='1'||(acc0[0]==='6'&&!akPL(acc0))):key[0]==='1'||key.startsWith('?1'),sg=aset?1:-1;
+ const title=asli?acc0+' '+akNm(acc0):key+' '+(coaNm(key)||kasNameByCoa(key));ADET={title,y:'s.d. '+tgF(end),L,sg,gab:0,asli};DF={q:'',bln:'',dari:'',sd:''};
+ showModal(`<h3>${esc(title)}</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">Saldo neraca per ${tgF(end)} · ${asli?'sesuai Kledo':'dirapikan'} · semua transaksi sejak awal pakai Kledo</div>
+  ${rfBar(L,'adetFill')}<div class="mut" id="adet-n" style="font-size:12.5px;margin-bottom:6px"></div>
+  <div class="tbl-wrap" style="max-height:55vh;overflow:auto"><table class="tbl"><thead><tr><th>Tanggal</th><th>Sumber</th>${asli?'':'<th>Akun Kledo</th>'}<th>Keterangan</th><th class="num">Debit</th><th class="num">Kredit</th></tr></thead><tbody id="adet-tb"></tbody><tfoot id="adet-tf"></tfoot></table></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="arsDetXlsx()">Unduh Excel</button><button class="btn pri" onclick="this.closest('.modal-bg').remove()">Tutup</button></div>`);
+ const ms=document.querySelectorAll('.modal-bg .modal');if(ms.length)ms[ms.length-1].style.width='min(1080px,100%)';adetFill()}
+/* neraca sistem: Laba tahun berjalan diarahkan ke laporan laba rugi */
+const _bbOpenN=bbOpen;
+bbOpen=function(a,from,to){if(a==='3-1301'){lapTab='lr';lapBln=to.slice(0,4);render();toast('Rincian laba tahun berjalan ada di Laba Rugi '+to.slice(0,4)+'. Klik akun di sana untuk melihat transaksinya.');return}return _bbOpenN(a,from,to)};
 
 boot();
