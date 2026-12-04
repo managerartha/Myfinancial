@@ -2329,7 +2329,7 @@ const AK_NEED={'1-1302':['Piutang Karyawan','Aset'],'1-1304':['Piutang Direksi &
  '7-1102':['Pendapatan Bunga Bank','Pendapatan Lain-lain'],'8-1102':['Beban Bunga','Beban Lain-lain'],'8-1103':['Beban Pajak Penghasilan (PPh Badan)','Beban Lain-lain']};
 const AK_RULES=[{id:'r1',acc:'8-80999',kw:'rokok',coa:'6-1125'},{id:'r2',acc:'8-80999',kw:'cicilan mobil, angsuran mobil',coa:'3-1401'},{id:'r3',acc:'8-80999',kw:'bengkel, servis, service, ganti oli',coa:'6-1118'},
  {id:'r4',acc:'8-80999',kw:'tissu, tisu, kopi, wipol, gula, galon, aqua, snack, sabun',coa:'6-1112'},{id:'r5',acc:'8-80999',kw:'ongkir, go send, gosend, grab, gojek, paket',coa:'6-1121'},{id:'r6',acc:'8-80999',kw:'bensin, tol, parkir, bbm',coa:'6-1117'},
- {id:'r7',acc:'4-40000',kw:'in house, inhouse, iht',coa:'4-1102'},{id:'r8',acc:'1-10100',kw:'modal dariibu erna, modal dari ibu erna',coa:'3-1102'},{id:'r9',acc:'1-10100',kw:'ipo supa, saham ipo',coa:'1-1701'}];
+ {id:'r7',acc:'4-40000',kw:'in house, inhouse, iht',coa:'4-1102'},{id:'r8',acc:'1-10100',kw:'modal dariibu erna, modal dari ibu erna',coa:'3-1102'},{id:'r9',acc:'1-10100',kw:'ipo supa, saham ipo',coa:'1-1701'},{id:'r10',acc:'1-10705',kw:'ibox regan, ibox hp regan, iphone regan, hp regan',coa:'3-1401'}];
 let AMAP=[],ARS={tab:'lr',info:null,sum:null,rr:null,rrKey:'',loading:false,err:'',up:'',y:'',mode:'rapi',asOf:'',cari:{q:'',acc:'',y:'',m:'',off:0},hasil:null,gy:''};
 const amapDoc=()=>AMAP.find(x=>x.id==='map')||{id:'map',acc:{},rules:AK_RULES};
 function amapEdit(){let d=AMAP.find(x=>x.id==='map');if(!d){d={id:'map',acc:{},rules:JSON.parse(JSON.stringify(AK_RULES))};AMAP.push(d)}return d}
