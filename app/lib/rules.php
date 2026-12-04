@@ -27,6 +27,7 @@ const COLLECTIONS = [
     'fm'    => [],
     'fmset' => [],
     'amap'  => [],
+    'abat'  => [],
 ];
 
 class RuleError extends Exception {}
@@ -64,7 +65,7 @@ function check_op(string $c, ?array $old, ?array $new, array $u, string $lock): 
         case 'trx': case 'trf': case 'inv': case 'kw': case 'kom': case 'utang':
             if (!$f['cair']) deny('Hanya Admin Keuangan yang bisa mencatat transaksi keuangan.');
             break;
-        case 'rutin': case 'fm': case 'fmset': case 'amap':
+        case 'rutin': case 'fm': case 'fmset': case 'amap': case 'abat':
             if (!$f['kelola']) deny('Hanya Admin Keuangan dan Direktur yang bisa mengubah data ini.');
             break;
         case 'items':

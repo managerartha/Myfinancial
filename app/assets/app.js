@@ -69,7 +69,7 @@ function allTrx(){
 const saldo=(id,upto)=>(+(KAS.find(k=>k.id===id)||{awal:0}).awal||0)+allTrx().filter(t=>t.kas===id&&(!upto||t.tgl<=upto)).reduce((s,t)=>s+t.masuk-t.keluar,0);
 const totalKas=()=>KAS.reduce((s,k)=>s+saldo(k.id),0);
 const pltPend=p=>pltJalan(p)?batchRevenue(p):0;
-const pltBiaya=p=>pltJalan(p)?batchCost(p).total:0;
+const pltBiaya=p=>pltJalan(p)?batchCost(p).total+abatTotal(p.kode):0;
 
 /* ===================== NAV ===================== */
 function renderNav(){
@@ -247,7 +247,7 @@ VIEWS.pelatihan=()=>{
     <tr class="sub"><td>Pendapatan</td><td class="num">${rp(pend)}</td></tr>
     <tr class="ind"><td>${p.tipe==='IHT'?p.peserta+' peserta × '+rp(p.harga):PES.filter(x=>x.plt===p.kode&&!x.batal&&paid(x)>0).length+' dari '+p.peserta+' peserta (yang sudah DP/bayar)'} <span class="mono mut">${p.tipe==='IHT'?'4-1102':'4-1101'}</span></td><td class="num">${nn(pend)}</td></tr>
     <tr class="sub"><td>Biaya langsung pelatihan</td><td class="num">${rp(bi)}</td></tr>
-    ${batchCost(p).lines.map(x=>`<tr class="ind"><td>${esc(x.l)} <span class="mono mut">${x.a}</span></td><td class="num">${nn(x.v)}</td></tr>`).join('')||'<tr class="ind"><td class="mut">Belum ada biaya tercatat. Biaya masuk ke sini dari transaksi, pengajuan dana, atau utang yang diberi kode batch ini.</td><td></td></tr>'}
+    ${batchCost(p).lines.concat(abatLines(p.kode)).map(x=>`<tr class="ind"><td>${esc(x.l)} <span class="mono mut">${x.a}</span></td><td class="num">${nn(x.v)}</td></tr>`).join('')||'<tr class="ind"><td class="mut">Belum ada biaya tercatat. Biaya masuk ke sini dari transaksi, pengajuan dana, atau utang yang diberi kode batch ini.</td><td></td></tr>'}
     ${ROLES[ROLE].cair||ROLE==='General Manager'?`<tr class="ind"><td colspan="2"><a class="btn sm" style="text-decoration:none" href="#persediaan" onclick="invForm='pakai';usePlt='${p.kode}'">+ Pakai barang dari persediaan</a></td></tr>`:''}
     <tr class="grand"><td>Laba pelatihan</td><td class="num ${lb>=0?'in':'out'}">${rp(lb)}</td></tr>
    </tbody></table>
@@ -1998,7 +1998,7 @@ function fmSetEdit(){let s=FMS.find(x=>x.id==='set');if(!s){s=JSON.parse(JSON.st
 const fmSk=id=>fmSet().skema.find(k=>k.id===id);
 const fmMonth=p=>(p.mulai||p.bln+'-01').slice(0,7);
 function fmBatch(p,S){S=S||fmSet();const aktif=PES.filter(x=>x.plt===p.kode&&!x.batal),cs=aktif.filter(x=>S.sumber.includes(srcJ(x.src))).length;
- if(p.tipe==='IHT'){const profit=batchRevenue(p)-batchCost(p).total,ok=!p.src||S.sumber.includes(srcJ(p.src));return {kode:p.kode,nama:p.nama,tipe:'IHT',skema:'In-house',peserta:+p.peserta||0,cs:ok?+p.peserta||0:0,target:0,dasar:'15% × profit '+rp(profit),fee:ok&&profit>0?Math.round(profit*(+S.ihtPct||0)/100):0,memenuhi:ok&&profit>0,ket:ok?'':'klien dari '+srcJ(p.src)+' (dapat fee rekom)'}}
+ if(p.tipe==='IHT'){const profit=batchRevenue(p)-batchCost(p).total-abatTotal(p.kode),ok=!p.src||S.sumber.includes(srcJ(p.src));return {kode:p.kode,nama:p.nama,tipe:'IHT',skema:'In-house',peserta:+p.peserta||0,cs:ok?+p.peserta||0:0,target:0,dasar:'15% × profit '+rp(profit),fee:ok&&profit>0?Math.round(profit*(+S.ihtPct||0)/100):0,memenuhi:ok&&profit>0,ket:ok?'':'klien dari '+srcJ(p.src)+' (dapat fee rekom)'}}
  const sk=fmSk(p.skema),target=+(p.targetMin||(sk?sk.target:0))||0,tarif=sk?+sk.tarif:0;
  return {kode:p.kode,nama:p.nama,tipe:'Reguler',skema:sk?sk.nama:'Belum diatur',peserta:aktif.length,cs,target,dasar:cs+' peserta CS × '+rp(tarif),fee:cs*tarif,memenuhi:!!sk&&aktif.length>=target,ket:sk?'':'pilih skema'}}
 const fmDoc=b=>FM.find(x=>x.id==='FM-'+b);
@@ -2392,7 +2392,7 @@ const arsLbl=(a,mode)=>a[0]==='?'?'<span class="out">'+esc(a.slice(1))+' '+esc(a
 const kasNameByCoa=c=>(KAS.find(k=>k.coa===c)||{}).nama||'';
 function arsLRTable(y,mode){const {v,lab}=arsLR(y,mode),secs=arsSecs(mode);let h='',rows=[];
  secs.forEach(([t,f,inc])=>{const ks=Object.keys(v).filter(f).filter(a=>Math.abs(v[a])>=1).sort();const tot=ks.reduce((s,a)=>s+(inc?-v[a]:v[a]),0);if(!ks.length)return;
-  h+=`<tr class="sub"><td>${t}</td><td class="num">${rp(tot)}</td></tr>`+ks.map(a=>`<tr class="ind"><td>${arsLbl(a,mode)}</td><td class="num">${nn(inc?-v[a]:v[a])}</td></tr>`).join('');
+  h+=`<tr class="sub"><td>${t}</td><td class="num">${rp(tot)}</td></tr>`+ks.map(a=>`<tr class="ind"><td><a href="javascript:void 0" class="bb-link" onclick="arsDet('${a}','${y}','${mode}',0)">${arsLbl(a,mode)}</a></td><td class="num">${nn(inc?-v[a]:v[a])}</td></tr>`).join('');
   rows.push([t,'',Math.round(tot)],...ks.map(a=>['',a+' '+(mode==='asli'?akNm(a):coaNm(a)),Math.round(inc?-v[a]:v[a])]))});
  const un=Object.keys(v).filter(a=>!secs.some(s=>s[1](a))&&Math.abs(v[a])>=1);
  if(un.length)h+=`<tr class="sub"><td class="out">Belum dipetakan</td><td></td></tr>`+un.map(a=>`<tr class="ind"><td>${arsLbl(a,mode)}</td><td class="num">${nn(v[a])}</td></tr>`).join('');
@@ -2439,7 +2439,7 @@ function arsVGab(){const yms=arsYms(),ys=[...new Set(yms.map(m=>m.slice(0,4)).co
  const am=yms.filter(m=>m.startsWith(y)&&m<m0.slice(0,7)),lA=am.length?BLNF[+am[0].slice(5)-1]+'–'+BLNF[+am[am.length-1].slice(5)-1]:'–',lB=y>=m0.slice(0,4)?BLNF[+m0.slice(5,7)-1]+'–Des':'–';
  const sg=a=>sysInc(a)?-1:1,secs=arsSecs('rapi');let h='',rows=[['Laba Rugi Gabungan '+y,'','Arsip Kledo ('+lA+')','Sistem baru ('+lB+')','Total '+y],[]];const tot=[0,0];
  secs.forEach(([t,f,inc])=>{const ks=keys.filter(f);if(!ks.length)return;const s=[0,0];ks.forEach(a=>{s[0]+=sg(a)*(A[a]||0);s[1]+=sg(a)*(B[a]||0)});
-  h+=`<tr class="sub"><td>${t}</td><td class="num">${nn(s[0])}</td><td class="num">${nn(s[1])}</td><td class="num">${nn(s[0]+s[1])}</td></tr>`+ks.map(a=>`<tr class="ind"><td>${arsLbl(a,'rapi')}</td><td class="num">${nn(sg(a)*(A[a]||0))}</td><td class="num">${nn(sg(a)*(B[a]||0))}</td><td class="num">${nn(sg(a)*((A[a]||0)+(B[a]||0)))}</td></tr>`).join('');
+  h+=`<tr class="sub"><td>${t}</td><td class="num">${nn(s[0])}</td><td class="num">${nn(s[1])}</td><td class="num">${nn(s[0]+s[1])}</td></tr>`+ks.map(a=>`<tr class="ind"><td><a href="javascript:void 0" class="bb-link" onclick="arsDet('${a}','${y}','rapi',1)">${arsLbl(a,'rapi')}</a></td><td class="num">${nn(sg(a)*(A[a]||0))}</td><td class="num">${nn(sg(a)*(B[a]||0))}</td><td class="num">${nn(sg(a)*((A[a]||0)+(B[a]||0)))}</td></tr>`).join('');
   rows.push([t,'',Math.round(s[0]),Math.round(s[1]),Math.round(s[0]+s[1])],...ks.map(a=>['',a+' '+coaNm(a),Math.round(sg(a)*(A[a]||0)),Math.round(sg(a)*(B[a]||0)),Math.round(sg(a)*((A[a]||0)+(B[a]||0)))]))});
  const LA=-keys.reduce((s,a)=>s+(A[a]||0),0),LB=-keys.reduce((s,a)=>s+(B[a]||0),0);rows.push(['Laba (rugi) bersih','',Math.round(LA),Math.round(LB),Math.round(LA+LB)]);ARS.gabRows=rows;
  return `<div class="card"><div class="filters"><div class="field"><label for="ar-gy">Tahun</label><select id="ar-gy" onchange="ARS.gy=this.value;render()">${ys.map(x=>opt(x,x,y)).join('')}</select></div>
@@ -2553,5 +2553,60 @@ F.coa=F.coa||'';
 const _arusKasB=VIEWS['arus-kas'];
 VIEWS['arus-kas']=()=>{let h=_arusKasB();if(!F.coa)return h;const i=h.indexOf('</div></div>')+12;
  return h.slice(0,i)+`<div class="note" style="margin-bottom:14px">Menampilkan akun <b><span class="mono">${F.coa}</span> ${esc(coaN(F.coa))}</b>${F.kas?' di '+kasN(F.kas):''}. <button class="btn sm" onclick="F.coa='';render()">Tampilkan semua akun</button></div>`+h.slice(i)};
+
+/* ---------- arsip: rincian transaksi saat angka laba rugi diklik ---------- */
+let ADET=null;
+async function arsDet(key,y,mode,gab){const m0=dataMulai(),un=key[0]==='?',acc0=un?key.slice(1):key,asli=mode==='asli'||un;
+ const tgt=r=>{const ru=ruleOf(r.acc,r.t);return ru?ru.coa:akCoa(r.acc)};
+ const accs=asli?[acc0]:[...new Set((ARS.sum||[]).map(r=>r.acc).filter(a=>akCoa(a)===key).concat((amapDoc().rules||[]).filter(r=>r.coa===key).map(r=>r.acc)))];
+ let res=[];try{if(accs.length)res=(await api('arsip_rows&limit=20000&y='+y+'&accs='+encodeURIComponent(accs.join(','))+(gab?'&sd='+addDays(m0,-1):''))).rows}catch(e){toast(e.message);return}
+ const L=[];res.forEach(r=>{const o={id:r[0],tgl:r[1],acc:r[2],nm:r[3],src:r[4],kontak:r[5],desk:r[6],ref:r[7],no:r[8],d:+r[9],k:+r[10]};o.t=[o.kontak,o.desk,o.ref,o.no].join(' ').toLowerCase();
+  if(asli||tgt(o)===key)L.push({tgl:o.tgl,dari:'Kledo',akun:o.acc+' '+akNm(o.acc,o.nm),ket:[o.kontak,o.ref||o.desk].filter(Boolean).join(' · ')+(o.no?' ('+o.no+')':''),d:o.d,k:o.k})});
+ if(gab&&!asli)journal().forEach(l=>{if(l.a!==key||!l.t.startsWith(y))return;if(l.t<m0&&!/^(Pendapatan|Biaya) PLT-/.test(l.r||''))return;
+  L.push({tgl:l.t,dari:'Sistem baru',akun:key+' '+coaNm(key),ket:(l.r||'').replace(/(PLT-\d{4}-\d{2})/,m=>{const n=(PLT.find(p=>p.kode===m)||{}).nama;return m+(n?' · '+n:'')}),d:l.v>0?l.v:0,k:l.v<0?-l.v:0})});
+ L.sort((a,b)=>a.tgl<b.tgl?-1:a.tgl>b.tgl?1:0);const inc=asli?akInc(acc0):sysInc(key),sg=inc?-1:1,td=L.reduce((s,x)=>s+x.d,0),tk=L.reduce((s,x)=>s+x.k,0);
+ const title=asli?acc0+' '+akNm(acc0):key+' '+(coaNm(key)||kasNameByCoa(key));ADET={title,y,L,sg,gab};
+ showModal(`<h3>${esc(title)}</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">Tahun ${y}${gab?' · gabungan arsip Kledo + sistem baru':asli?' · sesuai Kledo':' · dirapikan'} · ${L.length} transaksi${asli?'':' · termasuk transaksi yang dipindah lewat aturan kata kunci'}</div>
+  <div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>Tanggal</th><th>Sumber</th>${asli?'':'<th>Akun Kledo</th>'}<th>Keterangan</th><th class="num">Debit</th><th class="num">Kredit</th></tr></thead><tbody>
+  ${L.map(x=>`<tr><td class="num" style="white-space:nowrap">${tg(x.tgl)}</td><td style="font-size:12px">${x.dari==='Kledo'?'<span class="pill p-mut">Kledo</span>':'<span class="pill p-acc">Sistem</span>'}</td>${asli?'':`<td style="font-size:12px">${x.dari==='Kledo'?esc(x.akun):'–'}</td>`}<td style="font-size:12.5px;min-width:220px">${esc(x.ket)}</td><td class="num">${x.d?nn(x.d):''}</td><td class="num">${x.k?nn(x.k):''}</td></tr>`).join('')||'<tr><td colspan="6" class="mut">Tidak ada transaksi.</td></tr>'}
+  </tbody><tfoot><tr><td colspan="${asli?3:4}">Total · nilai di laporan ${rp(sg*(td-tk))}</td><td class="num">${nn(td)}</td><td class="num">${nn(tk)}</td></tr></tfoot></table></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="arsDetXlsx()">Unduh Excel</button><button class="btn pri" onclick="this.closest('.modal-bg').remove()">Tutup</button></div>`);
+ const ms=document.querySelectorAll('.modal-bg .modal');if(ms.length)ms[ms.length-1].style.width='min(1080px,100%)'}
+function arsDetXlsx(){if(!ADET||!window.XLSX)return;const aoa=[[ADET.title+' · '+ADET.y],[],['Tanggal','Sumber','Akun Kledo','Keterangan','Debit','Kredit']].concat(ADET.L.map(x=>[x.tgl,x.dari,x.dari==='Kledo'?x.akun:'',x.ket,Math.round(x.d)||'',Math.round(x.k)||'']));
+ const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:12},{wch:12},{wch:34},{wch:70},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'Rincian');XLSX.writeFile(wb,'Rincian '+ADET.title.replace(/[\\/:*?"<>|]+/g,'-')+' '+ADET.y+'.xlsx')}
+
+/* ---------- biaya batch dari masa Kledo (hanya tampilan laba rugi batch, tidak masuk jurnal) ---------- */
+let ABAT=[],abOpen='',abQ={q:'',dari:'',sd:''},abHasil=null;
+const abatDoc=k=>ABAT.find(x=>x.id===k);
+function abatLines(k){const d=abatDoc(k);return d?(d.rows||[]).map(r=>({a:r.coa||'5-1115',v:+r.n,l:r.ket+' (arsip Kledo, '+tg(r.tgl)+')'})):[]}
+function abatTotal(k){const d=abatDoc(k);return d?(d.rows||[]).reduce((s,r)=>s+(+r.n||0),0):0}
+async function abCari(){const p=PLT.find(x=>x.kode===abOpen);if(!p)return;const q=$('ab-q')?$('ab-q').value.trim():abQ.q;abQ={q,dari:$('ab-dari')?$('ab-dari').value:abQ.dari,sd:$('ab-sd')?$('ab-sd').value:abQ.sd};
+ const prm=['limit=2000'];if(abQ.q)prm.push('q='+encodeURIComponent(abQ.q));if(abQ.dari)prm.push('dari='+abQ.dari);if(abQ.sd)prm.push('sd='+abQ.sd);
+ try{const r=(await api('arsip_rows&'+prm.join('&'))).rows;abHasil=r.map(x=>({id:+x[0],tgl:x[1],acc:x[2],nm:x[3],kontak:x[5],desk:x[6],ref:x[7],no:x[8],n:(+x[9])-(+x[10])})).filter(x=>akPL(x.acc)&&!akInc(x.acc)&&x.n>0)}catch(e){toast(e.message)}render()}
+function abOpenFor(k){const p=PLT.find(x=>x.kode===k);abOpen=k;abHasil=null;const nm=p.nama.toLowerCase(),bt=(nm.match(/batch\s*\d+/)||[''])[0],jn=['offline','online','blanded','blended','bnsp','iht','in house'].find(t=>nm.includes(t))||'';abQ={q:[jn,bt].filter(Boolean).join(' ')||p.nama.split(' ').slice(-2).join(' '),dari:addDays(p.mulai||dataMulai(),-75),sd:addDays(dataMulai(),-1)};render();setTimeout(abCari,0)}
+function abToggle(id,on){const r=(abHasil||[]).find(x=>x.id===id);if(!r)return;let d=abatDoc(abOpen);if(!d){d={id:abOpen,rows:[]};ABAT.push(d)}
+ const key=r.tgl+'|'+r.acc+'|'+r.no+'|'+r.n;if(on){const other=ABAT.find(x=>x.id!==abOpen&&(x.rows||[]).some(y=>y.key===key));if(other){toast('Transaksi ini sudah dikaitkan ke batch '+other.id+'.');render();return}
+  if(!d.rows.some(y=>y.key===key))d.rows.push({key,tgl:r.tgl,acc:r.acc,coa:akCoa(r.acc)||'5-1115',n:Math.round(r.n),ket:[r.kontak,r.ref||r.desk].filter(Boolean).join(' · ')})}
+ else d.rows=d.rows.filter(y=>y.key!==key);audit((on?'Mengaitkan':'Melepas')+' biaya arsip Kledo '+rp(r.n)+' ke batch '+abOpen);render()}
+function abRemove(k,key){const d=abatDoc(k);if(!d)return;d.rows=d.rows.filter(y=>y.key!==key);audit('Melepas biaya arsip Kledo dari batch '+k);render()}
+function abPanel(){const p=PLT.find(x=>x.kode===abOpen);if(!p)return'';const d=abatDoc(abOpen),linked=new Set(((d||{}).rows||[]).map(r=>r.key)),tot=abatTotal(abOpen);
+ return `<div class="card"><h2>Biaya dari masa Kledo untuk ${esc(p.nama)} <small class="mono">${p.kode}</small><button class="btn sm" onclick="abOpen='';render()">Tutup</button></h2>
+  <p class="mut" style="font-size:12.5px;margin:0 0 10px">Centang pengeluaran sebelum ${tgF(dataMulai())} (masih tercatat di Kledo) yang milik batch ini. Biaya ini ikut tampil di laba rugi batch, tapi <b>tidak dicatat ulang</b> di pembukuan karena sudah ada di arsip Kledo.</p>
+  <div class="filters"><div class="field" style="flex:1;min-width:180px"><label for="ab-q">Kata kunci</label><input id="ab-q" value="${esc(abQ.q)}" placeholder="mis. batch 74" onkeydown="if(event.key==='Enter')abCari()"></div>
+   <div class="field"><label for="ab-dari">Dari</label><input type="date" id="ab-dari" value="${abQ.dari}"></div><div class="field"><label for="ab-sd">Sampai</label><input type="date" id="ab-sd" value="${abQ.sd}"></div><button class="btn pri" onclick="abCari()">Cari</button></div>
+  ${abHasil?`<div class="tbl-wrap" style="margin-top:10px;max-height:420px;overflow:auto"><table class="tbl"><thead><tr><th></th><th>Tanggal</th><th>Akun Kledo → sistem</th><th>Keterangan</th><th class="num">Nominal</th></tr></thead><tbody>
+  ${abHasil.map(r=>{const key=r.tgl+'|'+r.acc+'|'+r.no+'|'+Math.round(r.n),c=akCoa(r.acc);return `<tr><td><input type="checkbox" aria-label="Kaitkan" ${linked.has(key)?'checked':''} onchange="abToggle(${r.id},this.checked)"></td><td class="num">${tg(r.tgl)}</td><td style="font-size:12px"><span class="mono">${r.acc}</span> ${esc(akNm(r.acc,r.nm))}<div class="mut">→ ${c} ${esc(coaNm(c))}</div></td><td style="font-size:12.5px">${esc([r.kontak,r.ref||r.desk].filter(Boolean).join(' · '))} <span class="mono mut">${esc(r.no)}</span></td><td class="num">${nn(r.n)}</td></tr>`}).join('')||'<tr><td colspan="5" class="mut">Tidak ada pengeluaran yang cocok. Ganti kata kunci atau rentang tanggal.</td></tr>'}
+  </tbody></table></div>`:'<p class="mut">Mencari…</p>'}
+  <div class="sum" style="margin-top:10px"><span>${((d||{}).rows||[]).length} transaksi dikaitkan</span><span>Total biaya dari Kledo <b>${rp(tot)}</b></span></div></div>`}
+const _pltViewA=VIEWS.pelatihan;
+VIEWS.pelatihan=()=>{let h=_pltViewA();const ed=ROLES[ROLE].kelola,p=PLT.find(x=>x.kode===selPlt);if(!p)return h;
+ const rowMark='+ Pakai barang dari persediaan</a></td></tr>';
+ if(ed&&ARS_HAS()){const btn=`<tr class="ind"><td colspan="2"><button class="btn sm" onclick="abOpenFor('${p.kode}')">+ Biaya dari masa Kledo (sebelum ${tg(dataMulai())})</button></td></tr>`;h=h.includes(rowMark)?h.replace(rowMark,rowMark+btn):h}
+ const d=abatDoc(p.kode);if(d&&(d.rows||[]).length&&ed)h=h.replace('<tr class="grand"><td>Laba pelatihan</td>',`<tr class="ind"><td colspan="2" class="mut" style="font-size:12px">${d.rows.length} biaya dari arsip Kledo ikut dihitung. <a href="javascript:void 0" class="bb-link" onclick="abOpenFor('${p.kode}')">Ubah</a></td></tr><tr class="grand"><td>Laba pelatihan</td>`);
+ if(abOpen===p.kode){const i=h.indexOf('</div></div>')+12;h=h.slice(0,i)+abPanel()+h.slice(i)}return h};
+function ARS_HAS(){return true}
+COLS.push('abat');
+const _getColB=getCol,_setColB=setCol;
+getCol=function(c){return c==='abat'?ABAT:_getColB(c)};setCol=function(c,v){if(c==='abat')ABAT=v;else _setColB(c,v)};
 
 boot();
