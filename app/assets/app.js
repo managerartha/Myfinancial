@@ -9,7 +9,7 @@ const invNoP=x=>'INV/'+x.plt.slice(4)+'/'+pad3(x.no);
 /* Invoice peserta: 1 invoice penuh, atau invoice DP + invoice pelunasan. PPh 23 2% dipotong dari tiap invoice. Pembayaran dialokasikan berurutan. */
 function pesInvs(x){const f=x.pph23?0.98:1,b=invNoP(x);let rem=paid(x);
  const parts=x.dpInv?[['DP',x.dpInv,b+'-DP'],['Pelunasan',x.harga-x.dpInv,b+'-PL']]:[['Penuh',x.harga,b]];
- return parts.map(([j,g,no])=>{const net=Math.round(g*f),pd=Math.min(rem,net);rem-=pd;return{no,jenis:j,gross:g,net,pph:g-net,paid:pd}})}
+ return parts.map(([j,g,no],ix)=>{const pot=ix===parts.length-1?(+x.pot||0):0,net=Math.round(g*f)-pot,pd=Math.min(rem,net);rem-=pd;return{no,jenis:j,gross:g,net,pph:g-Math.round(g*f),pot,paid:pd}})}
 const netTot=x=>pesInvs(x).reduce((s,i)=>s+i.net,0);
 const pesSt=x=>{const p=paid(x);return p>=netTot(x)?'Lunas':p>0?'DP':'Belum bayar'};
 const pendVerif=()=>PES.reduce((s,x)=>s+x.bayar.filter(b=>!b.verif).length,0);
@@ -329,7 +329,7 @@ function rabToPd(){const t=RAB.rows.reduce((s,r)=>s+r[2]*r[4]*r[5],0);const no=p
 /* ---------- INVOICE ---------- */
 const nextInv=()=>seqNo('INV/'+today.slice(0,4)+'/'+today.slice(5,7)+'/',INV.map(i=>i.no));
 let ID={klien:'',alamat:'',plt:'',desk:'',qty:1,harga:0,ppn:false,pph23:false,jt:'',src:''};
-const invTotal=i=>Math.round(i.qty*i.harga*(i.ppn?1.11:1)-(i.pph23?i.qty*i.harga*0.02:0));
+const invTotal=i=>Math.round(i.qty*i.harga*(i.ppn?1.11:1)-(i.pph23?i.qty*i.harga*0.02:0))-(+i.pot||0);
 VIEWS.invoice=()=>{const canMake=ROLES[ROLE].cair;
  return `<div class="split">
  <div class="card"><h2>${canMake?'Buat invoice':'Invoice'} <small>nomor otomatis: <span class="mono">${nextInv()}</span></small></h2>
@@ -341,7 +341,8 @@ VIEWS.invoice=()=>{const canMake=ROLES[ROLE].cair;
   <div class="field"><label for="i-qty">Jumlah peserta / qty</label><input id="i-qty" type="number" min="1" value="${ID.qty}" oninput="ID.qty=+this.value;invPreview()"></div>
   <div class="field"><label for="i-harga">Harga satuan (Rp)</label><input id="i-harga" type="number" min="0" value="${ID.harga}" oninput="ID.harga=+this.value;invPreview()"></div>
   <div class="field"><label for="i-jt">Jatuh tempo</label><input id="i-jt" type="date" value="${ID.jt}" oninput="ID.jt=this.value;invPreview()"></div>
-  <div class="field"><label for="i-src">Klien didapat dari</label><select id="i-src" onchange="ID.src=this.value">${srcOpts(ID.src||'','Pilih CS / alumni / marketing…')}</select></div>
+  <div class="field"><label for="i-src">Klien didapat dari</label><select id="i-src" onchange="ID.src=this.value;if(!potOk(this.value))ID.pot=0;render()">${srcOpts(ID.src||'','Pilih CS / alumni / marketing…')}</select></div>
+  ${potOk(ID.src)?`<div class="field"><label for="i-pot">Fee rekom dipotong di invoice (Rp)</label><input id="i-pot" inputmode="numeric" value="${ID.pot||''}" placeholder="kosongkan kalau tidak dipotong" oninput="ID.pot=readFileNum('i-pot');ID.potNm=srcN(ID.src);invPreview()"></div>`:''}
   <div class="field"><label for="i-pph">Potong PPh 23 (2%)</label><select id="i-pph" onchange="ID.pph23=this.value==='1';invPreview()">${opt('0','Tidak',ID.pph23?'1':'0')+opt('1','Ya',ID.pph23?'1':'0')}</select></div>
   <div class="full row"><button class="btn pri" onclick="saveInv()">Simpan invoice</button></div></div>`:'<p class="note">Invoice dibuat oleh Admin Keuangan. Peran ini hanya bisa melihat.</p>'}
  </div>
@@ -354,13 +355,13 @@ VIEWS.invoice=()=>{const canMake=ROLES[ROLE].cair;
  <p class="note" style="margin:12px 0 0">Invoice peserta dibuat otomatis saat peserta didaftarkan atau diimpor. Untuk invoice korporat, saat pelunasan dicatat sistem otomatis menambah uang masuk ke kas, mengakui pendapatan, dan membuat kuitansi bernomor.</p></div>`})()}`};
 let invF='';
 function invPlt(v){ID.plt=v;const p=PLT.find(x=>x.kode===v);ID.desk='Pelatihan '+p.nama;ID.harga=p.harga;render()}
-function invDoc(i,no){const sub=i.qty*i.harga,ppn=i.ppn?sub*0.11:0,pph=i.pph23?Math.round(sub*0.02):0,tot=sub+ppn-pph;
+function invDoc(i,no){const sub=i.qty*i.harga,ppn=i.ppn?sub*0.11:0,pph=i.pph23?Math.round(sub*0.02):0,pot=+i.pot||0,tot=sub+ppn-pph-pot;
  return `<div class="hd"><div class="co"><img src="${LOGO_D}" alt="${co('nama')||'Logo perusahaan'}" style="height:40px;width:auto;display:block;margin-bottom:6px"><div>${co('alamat')}</div><div>${co('npwp')?'NPWP '+co('npwp')+' · ':''}Non-PKP</div></div><div><h3>${i.judul||'INVOICE'}</h3><div class="mono" style="text-align:right">${no}</div></div></div>
  <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><div style="color:#777">${i.src==='Peserta'?'Ditagihkan kepada (nama peserta)':'Ditagihkan kepada'}</div><b>${esc(i.klien)}</b><div>${esc(i.alamat)}</div></div>
  <div style="text-align:right"><div>Tanggal: ${tgF(i.tgl||today)}</div><div>Jatuh tempo: <b>${tgF(i.jt)}</b></div><div>Ref: ${i.plt}</div></div></div>
  <table><thead><tr><th>Deskripsi</th><th style="text-align:right">Qty</th><th style="text-align:right">Harga</th><th style="text-align:right">Jumlah</th></tr></thead>
  <tbody><tr><td>${esc(i.desk)}${i.src==='Peserta'?`<div style="color:#777">Atas nama peserta: ${esc(i.klien)}</div>`:''}${i.ket?`<div style="color:#777">${esc(i.ket)}</div>`:''}</td><td style="text-align:right">${i.qty}</td><td style="text-align:right">${nn(i.harga)}</td><td style="text-align:right">${nn(sub)}</td></tr></tbody></table>
- <table class="tot"><tr><td style="text-align:right">Subtotal</td><td style="text-align:right;width:140px">${rp(sub)}</td></tr>${i.ppn?`<tr><td style="text-align:right">PPN 11%</td><td style="text-align:right">${rp(ppn)}</td></tr>`:''}${pph?`<tr><td style="text-align:right">PPh 23 (2%) dipotong pemberi kerja</td><td style="text-align:right">(${rp(pph)})</td></tr>`:''}<tr><td style="text-align:right"><b>${pph?'Jumlah yang dibayarkan':'Total'}</b></td><td style="text-align:right"><b>${rp(tot)}</b></td></tr>${i.paid!=null?`<tr><td style="text-align:right">Sudah dibayar</td><td style="text-align:right">${rp(i.paid)}</td></tr><tr><td style="text-align:right"><b>Sisa tagihan</b></td><td style="text-align:right"><b>${rp(tot-i.paid)}</b></td></tr>`:''}</table>
+ <table class="tot"><tr><td style="text-align:right">Subtotal</td><td style="text-align:right;width:140px">${rp(sub)}</td></tr>${i.ppn?`<tr><td style="text-align:right">PPN 11%</td><td style="text-align:right">${rp(ppn)}</td></tr>`:''}${pph?`<tr><td style="text-align:right">PPh 23 (2%) dipotong pemberi kerja</td><td style="text-align:right">(${rp(pph)})</td></tr>`:''}${pot?`<tr><td style="text-align:right">Potongan fee rekomendasi${i.potNm?' ('+esc(i.potNm)+')':''}</td><td style="text-align:right">(${rp(pot)})</td></tr>`:''}<tr><td style="text-align:right"><b>${pph||pot?'Jumlah yang dibayarkan':'Total'}</b></td><td style="text-align:right"><b>${rp(tot)}</b></td></tr>${i.paid!=null?`<tr><td style="text-align:right">Sudah dibayar</td><td style="text-align:right">${rp(i.paid)}</td></tr><tr><td style="text-align:right"><b>Sisa tagihan</b></td><td style="text-align:right"><b>${rp(tot-i.paid)}</b></td></tr>`:''}</table>
  ${i.paid!=null&&i.paid>=tot?'<div class="stamp">LUNAS</div>':''}
  <div class="terb">Terbilang: ${terbilang(tot)}</div>
  ${pph?'<div style="margin-top:8px;color:#555">Mohon kirimkan bukti potong PPh 23 ke bagian keuangan kami.</div>':''}
@@ -1177,7 +1178,7 @@ function doUnlock(){const al=$('lk-al').value.trim();if(!al){$('lk-err').textCon
 
 /* ---------- INVOICE & KUITANSI GABUNGAN ---------- */
 function allInv(){return INV.map((i,ix)=>({...i,src:'Korporat',_ix:ix})).concat(PES.filter(x=>!x.batal).flatMap(x=>{const p=PLT.find(q=>q.kode===x.plt);return pesInvs(x).map(v=>({no:v.no,tgl:x.daftar,klien:x.nama,alamat:x.inst,plt:x.plt,
- desk:'Biaya pelatihan '+p.nama+' ('+p.tgl+')'+(v.jenis==='DP'?', uang muka (DP)':v.jenis==='Pelunasan'?', pelunasan':''),ket:x.ket||'',qty:1,harga:v.gross,ppn:false,pph23:!!x.pph23,
+ desk:'Biaya pelatihan '+p.nama+' ('+p.tgl+')'+(v.jenis==='DP'?', uang muka (DP)':v.jenis==='Pelunasan'?', pelunasan':''),ket:x.ket||'',qty:1,harga:v.gross,pot:v.pot||0,potNm:v.pot?srcN(x.src):'',ppn:false,pph23:!!x.pph23,
  jt:v.jenis==='DP'?(x.jtDp||x.daftar):(x.jt||p.mulai||x.daftar),status:v.paid>=v.net?'Lunas':v.paid>0?'Sebagian':'Belum Lunas',src:'Peserta',pes:x.id,paid:v.paid,by:x.by,
  judul:v.jenis==='DP'?'INVOICE DP':v.jenis==='Pelunasan'?'INVOICE PELUNASAN':'INVOICE'}))}))}
 function kwAll(){const pk=[];PES.forEach(x=>{const p=PLT.find(q=>q.kode===x.plt);let j=0,cum=0;const iv=pesInvs(x);x.bayar.forEach(b=>{if(!b.verif)return;j++;let acc=0;const t=iv.find(v=>(acc+=v.net)>cum)||iv[iv.length-1];cum+=b.n;
@@ -1263,6 +1264,7 @@ function setPanel(x,p){return `<div class="upbox" style="margin-top:10px"><div c
  <div class="field" id="s-dpw" ${x.dpInv?'':'hidden'}><label for="s-dp">Nilai invoice DP (Rp, sebelum PPh)</label><input id="s-dp" inputmode="numeric" value="${x.dpInv||Math.round(x.harga*0.3)}">
   <div class="row" style="margin-top:4px">${[25,30,40,50].map(q=>`<button class="btn sm" type="button" onclick="$('s-dp').value=Math.round(readFileNum('s-harga')*${q}/100)">${q}%</button>`).join('')}</div></div>
  <div class="field"><label for="s-src">Didaftarkan oleh</label><select id="s-src">${srcOpts(x.src||'','Belum tercatat')}</select></div>
+ <div class="field"><label for="s-pot">Fee rekom dipotong di invoice (Rp)</label><input id="s-pot" inputmode="numeric" value="${x.pot||''}" placeholder="kosongkan kalau tidak dipotong"><span class="mut" style="font-size:11.5px">Khusus peserta dari alumni / marketing freelance yang minta fee-nya langsung dipotong.</span></div>
  <div class="field"><label for="s-jt">Jatuh tempo pelunasan</label><input type="date" id="s-jt" value="${x.jt||p.mulai||today}"></div>
  <div class="field"><label for="s-jtdp">Jatuh tempo DP</label><input type="date" id="s-jtdp" value="${x.jtDp||x.daftar}"></div>
  <div class="field full"><label for="s-ket">Catatan di invoice (opsional)</label><input id="s-ket" value="${esc(x.ket||'')}" placeholder="mis. No. PO 4500123, dibayar oleh ${esc(x.inst)}"></div>
@@ -1562,7 +1564,7 @@ function journal(){
  PES.forEach(x=>{if(!x.batal&&!paid(x))return;const G=+x.harga||0;L(x.daftar,'1-1301',G,'Tagihan '+x.nama);L(x.daftar,'2-1201',-G,'Tagihan '+x.nama);
   let pd=0,last=null;x.bayar.filter(b=>b.verif!==false).forEach(b=>{L(b.tgl,kasCoa(b.kas),b.n,'Bayar '+x.nama);L(b.tgl,'1-1301',-b.n,'Bayar '+x.nama);pd+=b.n;if(!last||b.tgl>last)last=b.tgl});
   let pph=0;if(x.pph23&&last&&pd>=netTot(x)){pph=pesInvs(x).reduce((s,v)=>s+v.pph,0);L(last,'1-1501',pph,'PPh 23 '+x.nama);L(last,'1-1301',-pph,'PPh 23 '+x.nama)}
-  if(x.batal){const b=x.batal,rem=Math.max(0,G-pd-pph),R=+b.refund||0;L(b.tgl,'2-1201',G,'Batal '+x.nama);L(b.tgl,'1-1301',-rem,'Batal '+x.nama);L(b.tgl,'2-1202',-R,'Refund '+x.nama);L(b.tgl,'4-1103',-(G-rem-R),'Pembatalan '+x.nama)}});
+  if(x.batal){const b=x.batal,rem=Math.max(0,G-pd-pph-(+x.pot||0)),R=+b.refund||0;L(b.tgl,'2-1201',G,'Batal '+x.nama);L(b.tgl,'1-1301',-rem,'Batal '+x.nama);L(b.tgl,'2-1202',-R,'Refund '+x.nama);L(b.tgl,'4-1103',-(G-rem-R),'Pembatalan '+x.nama)}});
  INV.forEach(i=>{const g=i.qty*i.harga;if(!i.awal){L(i.tgl,'1-1301',g,i.no);L(i.tgl,'2-1201',-g,i.no);
    if(!PLT.some(q=>q.kode===i.plt)){L(i.tgl,'2-1201',g,i.no);L(i.tgl,'4-1101',-g,i.no)}}
   if(i.status==='Lunas'&&i.pph23){const pph=Math.round(g*0.02),t=i.tglLunas||i.tgl;L(t,'1-1501',pph,'PPh 23 '+i.no);L(t,'1-1301',-pph,'PPh 23 '+i.no)}});
@@ -2689,5 +2691,31 @@ function topCard(){if(!ROLES[ROLE].kelola)return'';const ys=[...new Set([today.s
   <p class="note" style="margin:12px 0 0">${y<m0.slice(0,4)?'Data dari arsip Kledo.':y===m0.slice(0,4)?'Sebelum '+tgF(m0)+' dari arsip Kledo, sesudahnya dari batch di sistem baru (pendapatan diakui per hari pelatihan).':'Dari batch di sistem baru.'} "Terjual" = jumlah peserta/tagihan. Jenis pelatihan dikenali dari nama produk/batch; yang tidak dikenali masuk "Lainnya". Penginapan dan ongkir tidak dihitung.</p></div>`}
 const _dashTop=VIEWS.dashboard;
 VIEWS.dashboard=()=>{const h=_dashTop();return h+topCard()};
+
+/* ---------- fee rekom (alumni / marketing freelance) dipotong langsung di invoice ---------- */
+const potOk=src=>!!src&&['Alumni','Marketing freelance'].includes(srcJ(src));
+function komPot(ref,src,plt,n,label){const k=KOM.find(q=>q.ref===ref);
+ if(k&&(k.status==='Diajukan'||k.status==='Dibayar')){toast('Komisi untuk '+label+' sudah '+k.status.toLowerCase()+' lewat pengajuan, jadi tidak bisa dipotong di invoice.');return false}
+ if(n>0){if(k)Object.assign(k,{n,src,plt,status:'Dipotong',label});else KOM.push({id:'K'+uid(),ref,src,plt,n,tgl:today,status:'Dipotong',label});}
+ else if(k&&k.status==='Dipotong')KOM.splice(KOM.indexOf(k),1);return true}
+const _saveSet0=saveSet;
+saveSet=function(id){const x=PES.find(q=>q.id===id),e=$('s-err'),pot=$('s-pot')?readFileNum('s-pot'):(+x.pot||0),src=$('s-src').value;
+ if(pot&&!potOk(src)){e.textContent='Potongan fee hanya untuk peserta dari alumni atau marketing freelance.';return}
+ const h=readFileNum('s-harga'),dp=$('s-mode').value==='dp'?readFileNum('s-dp'):0,f=$('s-pph').value==='1'?.98:1,net=Math.round(dp*f)+Math.round((h-dp)*f)-pot;
+ if(pot&&pot>=Math.round((h-dp)*f)){e.textContent='Potongan fee terlalu besar dibanding '+(dp?'invoice pelunasan':'tagihan')+'.';return}
+ if(paid(x)>net){e.textContent='Pembayaran yang sudah masuk ('+rp(paid(x))+') melebihi tagihan setelah potongan fee.';return}
+ const k=KOM.find(q=>q.ref===x.id);if(pot&&k&&(k.status==='Diajukan'||k.status==='Dibayar')){e.textContent='Komisi peserta ini sudah '+k.status.toLowerCase()+' lewat pengajuan dana.';return}
+ const old=+x.pot||0;x.pot=0;_saveSet0(id);if(setOpen){x.pot=old;return}
+ x.pot=pot;komPot(x.id,x.src,x.plt,pot,x.nama+(x.inst&&x.inst!=='Perorangan'?' · '+x.inst:''));if(pot!==old)audit((pot?'Memotong fee rekom '+rp(pot)+' di invoice ':'Menghapus potongan fee rekom di invoice ')+x.nama);if(pot)toast('Invoice '+x.nama+' dipotong fee '+srcN(x.src)+' '+rp(pot)+'. Komisinya tercatat lunas lewat potongan.');render()};
+const _saveInv0=saveInv;
+saveInv=function(){const pot=potOk(ID.src)?(+ID.pot||0):0;if(pot&&pot>=ID.qty*ID.harga*(ID.pph23?.98:1)){toast('Potongan fee lebih besar dari tagihan.');return}
+ ID.pot=pot;ID.potNm=pot?srcN(ID.src):'';const n0=INV.length,snap={src:ID.src,plt:ID.plt,klien:ID.klien};_saveInv0();
+ if(INV.length>n0&&pot){const i=INV[0];komPot('INV:'+i.no,snap.src,snap.plt,pot,snap.klien);audit('Memotong fee rekom '+rp(pot)+' di invoice '+i.no);render()}};
+const _journalPot=journal;
+journal=function(){const fresh=!(_JC&&_JC.rc===RC),J=_journalPot();if(!fresh||J._pot)return J;J._pot=1;
+ PES.forEach(x=>{const n=Math.round(+x.pot||0);if(!n||(!x.batal&&!paid(x)))return;J.push({t:x.daftar,a:'2-1103',v:n,r:'Fee rekom dipotong di invoice '+x.nama},{t:x.daftar,a:'1-1301',v:-n,r:'Fee rekom dipotong di invoice '+x.nama})});
+ INV.forEach(i=>{const n=Math.round(+i.pot||0);if(!n||i.awal)return;J.push({t:i.tgl,a:'2-1103',v:n,r:'Fee rekom dipotong di '+i.no},{t:i.tgl,a:'1-1301',v:-n,r:'Fee rekom dipotong di '+i.no})});return J};
+const _komCell0=komCell;
+komCell=function(x,src){const k=KOM.find(q=>q.ref===x.ref);if(k&&k.status==='Dipotong')return nn(k.n)+'<div><span class="pill p-in">Dipotong di invoice</span></div>';return _komCell0(x,src)};
 
 boot();

@@ -100,6 +100,9 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 ## Impor transaksi arus kas dari Excel
 Menu **Kas → Arus Kas → Impor Excel** (Admin Keuangan). Kolom: Tanggal, Kas, Jenis (Masuk/Keluar/Transfer), Akun (kode COA), Keterangan, Batch (opsional, kode atau kata kunci nama batch), Nominal, Ke Kas (untuk transfer). Sistem menampilkan pratinjau, menolak baris yang kas/akun/batch-nya tidak dikenal atau sudah pernah diimpor, lalu mengimpor sisanya sekaligus. Format contoh bisa diunduh dari tombol **Unduh format**.
 
+## Fee rekom dipotong di invoice
+Untuk peserta/klien dari **Alumni** atau **Marketing freelance**, fee rekom bisa dipotong langsung di invoice (kolom *Fee rekom dipotong di invoice* di form Invoice dan di Peserta → Atur harga & invoice). Invoice menampilkan baris potongan, komisi tercatat otomatis berstatus *Dipotong di invoice* (tidak perlu pengajuan), dan biaya komisi tetap masuk laba rugi batch.
+
 ## Ringkasan: pelatihan terlaris
 Kartu **Pelatihan terlaris** di Ringkasan (Direktur & Admin Keuangan): peringkat jenis pelatihan per tahun berdasarkan pendapatan atau jumlah terjual. Sebelum tanggal mulai diambil dari arsip Kledo, sesudahnya dari batch di sistem. Jenis pelatihan dikenali dari nama produk/batch.
 
