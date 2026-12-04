@@ -2329,10 +2329,11 @@ const AK_NEED={'1-1302':['Piutang Karyawan','Aset'],'1-1304':['Piutang Direksi &
  '7-1102':['Pendapatan Bunga Bank','Pendapatan Lain-lain'],'8-1102':['Beban Bunga','Beban Lain-lain'],'8-1103':['Beban Pajak Penghasilan (PPh Badan)','Beban Lain-lain']};
 const AK_RULES=[{id:'r1',acc:'8-80999',kw:'rokok',coa:'6-1125'},{id:'r2',acc:'8-80999',kw:'cicilan mobil, angsuran mobil',coa:'3-1401'},{id:'r3',acc:'8-80999',kw:'bengkel, servis, service, ganti oli',coa:'6-1118'},
  {id:'r4',acc:'8-80999',kw:'tissu, tisu, kopi, wipol, gula, galon, aqua, snack, sabun',coa:'6-1112'},{id:'r5',acc:'8-80999',kw:'ongkir, go send, gosend, grab, gojek, paket',coa:'6-1121'},{id:'r6',acc:'8-80999',kw:'bensin, tol, parkir, bbm',coa:'6-1117'},
- {id:'r7',acc:'4-40000',kw:'in house, inhouse, iht',coa:'4-1102'},{id:'r8',acc:'1-10100',kw:'modal dariibu erna, modal dari ibu erna',coa:'3-1102'},{id:'r9',acc:'1-10100',kw:'ipo supa, saham ipo',coa:'1-1701'},{id:'r10',acc:'1-10705',kw:'ibox regan, ibox hp regan, iphone regan, hp regan',coa:'3-1401'}];
+ {id:'r7',acc:'4-40000',kw:'in house, inhouse, iht',coa:'4-1102'},{id:'r8',acc:'1-10100',kw:'modal dariibu erna, modal dari ibu erna',coa:'3-1102'},{id:'r9',acc:'1-10100',kw:'ipo supa, saham ipo',coa:'1-1701'},{id:'r10',acc:'1-10705',kw:'ibox regan, ibox hp regan, iphone regan, hp regan',coa:'3-1401'},{id:'r11',acc:'4-40000',kw:'inv/02324, inv/02325, inv/02326, inv/02327, inv/02329, inv/02330, inv/02331, inv/02332, inv/02333, inv/02334, inv/02335, inv/02336, inv/02338, inv/02339, inv/02340, inv/02352, inv/02353, inv/02344, inv/02345, inv/02346, inv/02347, inv/02348, inv/02349, inv/02350, inv/02351, inv/02355, inv/02357, inv/02245',coa:'2-1201'},{id:'r12',acc:'4-40100',kw:'inv/02324, inv/02325, inv/02326, inv/02327, inv/02329, inv/02330, inv/02331, inv/02332, inv/02333, inv/02334, inv/02335, inv/02336, inv/02338, inv/02339, inv/02340, inv/02352, inv/02353, inv/02344, inv/02345, inv/02346, inv/02347, inv/02348, inv/02349, inv/02350, inv/02351, inv/02355, inv/02357, inv/02245',coa:'2-1201'}];
 let AMAP=[],ARS={tab:'lr',info:null,sum:null,rr:null,rrKey:'',loading:false,err:'',up:'',y:'',mode:'rapi',asOf:'',cari:{q:'',acc:'',y:'',m:'',off:0},hasil:null,gy:''};
-const amapDoc=()=>AMAP.find(x=>x.id==='map')||{id:'map',acc:{},rules:AK_RULES};
-function amapEdit(){let d=AMAP.find(x=>x.id==='map');if(!d){d={id:'map',acc:{},rules:JSON.parse(JSON.stringify(AK_RULES))};AMAP.push(d)}return d}
+const akMerge=d=>(d.rules||[]).concat(AK_RULES.filter(r=>!(d.rules||[]).some(x=>x.id===r.id)&&!(d.del||[]).includes(r.id)));
+const amapDoc=()=>{const d=AMAP.find(x=>x.id==='map');return d?{...d,rules:akMerge(d)}:{id:'map',acc:{},rules:AK_RULES}};
+function amapEdit(){let d=AMAP.find(x=>x.id==='map');if(!d){d={id:'map',acc:{},rules:JSON.parse(JSON.stringify(AK_RULES))};AMAP.push(d)}const m=akMerge(d);if(m.length!==(d.rules||[]).length)d.rules=JSON.parse(JSON.stringify(m));return d}
 const akNorm=s=>String(s||'').toLowerCase().replace('rekekning','rekening').replace('lian-lain','lain-lain').replace(/\s+/g,' ').trim();
 function akKas(nm){const k=KAS.find(x=>akNorm(x.nama)===akNorm(nm));return k?k.coa:''}
 function akCoa(acc){const o=amapDoc().acc||{};if(o[acc]!==undefined&&o[acc]!=='')return o[acc];const d=AK_DEF[acc];if(!d)return'';return d[2]==='KAS'?akKas(d[0]):d[2]}
@@ -2403,7 +2404,7 @@ function arsNrcTable(asOf,mode){const {v,ld,lb}=arsNrc(asOf,mode);const G=mode==
  const un=Object.keys(v).filter(a=>!G.some(g=>g[1](a))&&Math.abs(v[a])>=1);if(un.length)h+=`<tr class="sub"><td class="out">Belum dipetakan / lain</td><td></td></tr>`+un.map(a=>`<tr class="ind"><td>${arsLbl(a,mode)}</td><td class="num">${nn(v[a])}</td></tr>`).join('');
  const sel=Math.round(tot.Aset-tot.Liabilitas-tot.Ekuitas);h+=`<tr class="grand"><td>Liabilitas + Ekuitas</td><td class="num">${rp(tot.Liabilitas+tot.Ekuitas)}</td></tr>`;return {h,rows,ok:Math.abs(sel)<2,sel}}
 function arsXlsx(name,aoa){const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:26},{wch:48},{wch:18},{wch:18},{wch:18}];XLSX.utils.book_append_sheet(wb,ws,'Laporan');XLSX.writeFile(wb,name+'.xlsx')}
-function arsSysPL(y){const v={},m0=dataMulai();journal().forEach(l=>{if(!l.t.startsWith(y)||l.t<m0||!sysPL(l.a))return;v[l.a]=(v[l.a]||0)+l.v});return v}
+function arsSysPL(y){const v={},m0=dataMulai();journal().forEach(l=>{if(!l.t.startsWith(y)||!sysPL(l.a))return;if(l.t<m0&&!/^(Pendapatan|Biaya) PLT-/.test(l.r||''))return;v[l.a]=(v[l.a]||0)+l.v});return v}
 /* ---------- tampilan ---------- */
 VIEWS.arsip=()=>{if(!ROLES[ROLE].kelola)return emptyCard?emptyCard('Arsip hanya untuk Direktur dan Admin Keuangan.'):'';
  if(!ARS.sum&&!ARS.loading&&!ARS.err){arsLoad();return '<div class="card"><p class="mut">Memuat arsip…</p></div>'}
@@ -2443,7 +2444,7 @@ function arsVGab(){const yms=arsYms(),ys=[...new Set(yms.map(m=>m.slice(0,4)).co
  const LA=-keys.reduce((s,a)=>s+(A[a]||0),0),LB=-keys.reduce((s,a)=>s+(B[a]||0),0);rows.push(['Laba (rugi) bersih','',Math.round(LA),Math.round(LB),Math.round(LA+LB)]);ARS.gabRows=rows;
  return `<div class="card"><div class="filters"><div class="field"><label for="ar-gy">Tahun</label><select id="ar-gy" onchange="ARS.gy=this.value;render()">${ys.map(x=>opt(x,x,y)).join('')}</select></div>
   <div class="sum" style="margin-left:auto"><span>Laba setahun <b>${rp(LA+LB)}</b></span></div><button class="btn" onclick="arsXlsx('Laba rugi gabungan ${y}',ARS.gabRows)">Unduh Excel</button></div>
-  <p class="mut" style="font-size:12.5px;margin:8px 0 0">Bulan sebelum ${tgF(m0)} diambil dari arsip Kledo (versi dirapikan), mulai ${tgF(m0)} dari pembukuan sistem baru. Semua memakai COA sistem, jadi bisa langsung dipakai untuk SPT tahunan.</p></div>
+  <p class="mut" style="font-size:12.5px;margin:8px 0 0">Bulan sebelum ${tgF(m0)} diambil dari arsip Kledo (versi dirapikan), mulai ${tgF(m0)} dari pembukuan sistem baru. Pendapatan & biaya batch yang dicatat di sistem baru ikut dihitung penuh (termasuk hari batch sebelum tanggal mulai), dan pendapatan Kledo untuk invoice peserta yang sama sudah dikeluarkan dari arsip lewat aturan di Pemetaan COA, jadi tidak dobel. Semua memakai COA sistem, jadi bisa langsung dipakai untuk SPT tahunan.</p></div>
  <div class="card"><div class="tbl-wrap"><table class="tbl lr"><thead><tr><th>Akun</th><th class="num">Arsip Kledo<br><small>${lA}</small></th><th class="num">Sistem baru<br><small>${lB}</small></th><th class="num">Total ${y}</th></tr></thead><tbody>${h}
  <tr class="grand"><td>Laba (rugi) bersih</td><td class="num">${rp(LA)}</td><td class="num">${rp(LB)}</td><td class="num ${LA+LB>=0?'in':'out'}">${rp(LA+LB)}</td></tr></tbody></table></div></div>`}
 async function arsCari(off){const C=ARS.cari;C.off=off||0;const p=['limit=100','offset='+C.off];if(C.q)p.push('q='+encodeURIComponent(C.q));if(C.acc)p.push('acc='+encodeURIComponent(C.acc));if(C.y)p.push('y='+C.y);if(C.m)p.push('m='+C.m);
@@ -2479,7 +2480,7 @@ function arsVMap(){const ed=ROLES[ROLE].kelola,d=amapDoc(),cnt={};(ARS.sum||[]).
 function akSet(a,c){const d=amapEdit();d.acc=d.acc||{};const def=(AK_DEF[a]||[])[2];const dc=def==='KAS'?akKas(AK_DEF[a][0]):def;if(c===dc)delete d.acc[a];else d.acc[a]=c;audit('Mengubah pemetaan arsip '+a+' → '+(c||'kosong'));render()}
 function akRule(i,k,v){const d=amapEdit();d.rules[i][k]=k==='kw'?v.trim():v;render()}
 function akRuleAdd(){const d=amapEdit();d.rules.push({id:'r'+uid(),acc:'8-80999',kw:'',coa:'8-1101'});render()}
-function akRuleDel(i){const d=amapEdit();d.rules.splice(i,1);render()}
+function akRuleDel(i){const d=amapEdit();const r=d.rules.splice(i,1)[0];if(r&&AK_RULES.some(x=>x.id===r.id))d.del=[...new Set((d.del||[]).concat(r.id))];render()}
 function akAddMissing(){const used=new Set(Object.keys(ARS.sum?Object.fromEntries(ARS.sum.map(r=>[r.acc,1])):{}).map(akCoa).concat((amapDoc().rules||[]).map(r=>r.coa)).filter(Boolean));let n=0;
  used.forEach(c=>{if(COA.some(x=>x[0]===c))return;const nd=AK_NEED[c];if(!nd)return;COA.push([c,nd[0],nd[1]]);n++});COA.sort((a,b)=>a[0]<b[0]?-1:1);audit('Menambah '+n+' akun COA untuk arsip Kledo');toast(n+' akun ditambahkan ke COA.');render()}
 function arsVData(){const I=ARS.info||[];
