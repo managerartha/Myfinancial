@@ -2718,4 +2718,17 @@ journal=function(){const fresh=!(_JC&&_JC.rc===RC),J=_journalPot();if(!fresh||J.
 const _komCell0=komCell;
 komCell=function(x,src){const k=KOM.find(q=>q.ref===x.ref);if(k&&k.status==='Dipotong')return nn(k.n)+'<div><span class="pill p-in">Dipotong di invoice</span></div>';return _komCell0(x,src)};
 
+/* ---------- cetak / simpan PDF: hanya dokumen yang dicetak (tanpa halaman kosong) ---------- */
+function printTitle(el){const no=(el.querySelector('.hd .mono')||{}).textContent||'',j=(el.querySelector('.hd h3')||{}).textContent||'',who=(el.querySelector('b')||{}).textContent||'';
+ const h=(el.querySelector('h2')||{}).textContent||'';const t=no?[j.trim(),no.trim(),who.trim()].filter(Boolean).join(' '):h.trim().split('\n')[0];
+ return t.replace(/[\\/:*?"<>|]+/g,'-').replace(/\s+/g,' ').slice(0,120)}
+printEl=function(el){if(!el)return;let pa=document.getElementById('print-area');if(!pa){pa=document.createElement('div');pa.id='print-area';document.body.appendChild(pa)}
+ const c=el.cloneNode(true);c.classList.remove('print-target');
+ el.querySelectorAll('select').forEach((s,i)=>{const t=c.querySelectorAll('select')[i];if(t){const sp=document.createElement('span');sp.textContent=s.options[s.selectedIndex]?s.options[s.selectedIndex].text:'';t.replaceWith(sp)}});
+ c.querySelectorAll('button,.btn,.doc-print,input[type=file]').forEach(b=>b.remove());
+ pa.className=el.classList.contains('doc')?'pa-doc':'pa-rep';pa.innerHTML='';pa.appendChild(c);document.body.classList.add('printing');
+ const t0=document.title;document.title=printTitle(el)||t0;let fin=false;
+ const done=()=>{if(fin)return;fin=true;document.body.classList.remove('printing');pa.innerHTML='';document.title=t0;window.removeEventListener('afterprint',done)};
+ window.addEventListener('afterprint',done);setTimeout(()=>{window.print();setTimeout(()=>{if(!('onafterprint' in window))done()},500)},60);setTimeout(done,120000)};
+
 boot();

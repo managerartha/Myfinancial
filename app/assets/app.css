@@ -266,3 +266,26 @@ html{max-width:100%;overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 
 .top-sp .sp-row{grid-template-columns:minmax(0,260px) minmax(0,1fr) 150px}.top-sp .sp-v small{white-space:nowrap}
 @media (max-width:700px){.top-sp .sp-row{grid-template-columns:minmax(0,1fr) 110px}.top-sp .sp-trk{display:none}}
+
+/* cetak: hanya isi #print-area */
+#print-area{display:none}
+@page doc{size:A4;margin:0}
+@media print{
+  body.printing{background:#fff!important;max-width:none!important;overflow:visible!important}
+  html{overflow:visible!important}
+  body.printing>*:not(#print-area){display:none!important}
+  body.printing #print-area{display:block!important}
+  body.printing #print-area.pa-doc{page:doc;padding:14mm 14mm 10mm}
+  body.printing #print-area .doc{border:0!important;box-shadow:none!important;padding:0!important;max-width:none}
+  body.printing #print-area .doc,body.printing #print-area .doc *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body.printing #print-area .doc{break-inside:avoid}
+  body.printing #print-area .tbl-wrap{overflow:visible!important;max-height:none!important}
+  body.printing #print-area thead{display:table-header-group}
+  body.printing #print-area tr{break-inside:avoid}
+}
+@media print{
+  body.printing #print-area.pa-rep{font-size:11px}
+  body.printing #print-area.pa-rep .tbl th,body.printing #print-area.pa-rep .tbl td{padding:3px 6px}
+  body.printing #print-area.pa-rep .card{padding:0;margin:0 0 8px}
+  body.printing #print-area.pa-rep .note{font-size:10px;padding:6px 8px}
+}
