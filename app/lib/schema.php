@@ -5,6 +5,31 @@ if (!defined('APP')) { http_response_code(403); exit; }
 
 const SCHEMA_VERSION = 1;
 
+// Arsip transaksi dari sistem lama (Kledo). Hanya dibaca untuk laporan arsip.
+const ARSIP_SQL = "CREATE TABLE IF NOT EXISTS arsip (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            per VARCHAR(40) NOT NULL,
+            tgl DATE NOT NULL,
+            acc VARCHAR(20) NOT NULL,
+            nm VARCHAR(150) NOT NULL DEFAULT '',
+            src VARCHAR(100) NOT NULL DEFAULT '',
+            kontak VARCHAR(200) NOT NULL DEFAULT '',
+            desk VARCHAR(500) NOT NULL DEFAULT '',
+            ref VARCHAR(255) NOT NULL DEFAULT '',
+            no VARCHAR(60) NOT NULL DEFAULT '',
+            d DECIMAL(18,2) NOT NULL DEFAULT 0,
+            k DECIMAL(18,2) NOT NULL DEFAULT 0,
+            awal TINYINT NOT NULL DEFAULT 0,
+            INDEX (per), INDEX (tgl), INDEX (acc)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4";
+
+function arsip_ensure(): void {
+    static $done = false;
+    if ($done) return;
+    db()->exec(ARSIP_SQL);
+    $done = true;
+}
+
 function schema_sql(): array {
     return [
         "CREATE TABLE IF NOT EXISTS users (
@@ -51,6 +76,7 @@ function schema_sql(): array {
             user_id INT NULL,
             created_at DATETIME NOT NULL
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
+        ARSIP_SQL,
         "CREATE TABLE IF NOT EXISTS login_attempts (
             id BIGINT AUTO_INCREMENT PRIMARY KEY,
             email VARCHAR(190) NOT NULL,

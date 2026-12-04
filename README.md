@@ -100,6 +100,19 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 ## Impor transaksi arus kas dari Excel
 Menu **Kas → Arus Kas → Impor Excel** (Admin Keuangan). Kolom: Tanggal, Kas, Jenis (Masuk/Keluar/Transfer), Akun (kode COA), Keterangan, Batch (opsional, kode atau kata kunci nama batch), Nominal, Ke Kas (untuk transfer). Sistem menampilkan pratinjau, menolak baris yang kas/akun/batch-nya tidak dikenal atau sudah pernah diimpor, lalu mengimpor sisanya sekaligus. Format contoh bisa diunduh dari tombol **Unduh format**.
 
+## Arsip Kledo
+Menu **Laporan → Arsip Kledo** (Direktur & Admin Keuangan).
+- **Data Arsip:** unggah file Buku Besar dari Kledo (Laporan → Buku Besar → semua akun → Ekspor Excel). Boleh beberapa file sekaligus; mengunggah ulang periode yang sama menggantikan datanya.
+- **Pemetaan COA:** setiap akun Kledo dipasangkan ke COA sistem (sudah terisi otomatis), plus aturan kata kunci untuk memindahkan transaksi tertentu (mis. Beban Lain-lain yang berisi rokok, bengkel, ongkir).
+- **Laba Rugi & Neraca per tahun:** tampilan *Sesuai Kledo (asli)* sama persis dengan laporan Kledo; tampilan *Dirapikan* memakai COA sistem, lengkap dengan rincian penyebab selisih laba.
+- **Laba Rugi Gabungan:** bulan sebelum tanggal mulai dari arsip, setelahnya dari sistem baru, dalam satu laporan untuk SPT. Semua laporan bisa diunduh Excel.
+- **Cari Transaksi:** cari riwayat lama per nama, nomor invoice, akun, tahun, atau bulan.
+- Arsip disimpan di tabel database tersendiri dan ikut tersimpan di **Unduh cadangan**.
+
+## Saldo awal per dokumen
+- **Piutang → Impor piutang saldo awal:** tagihan lama yang belum lunas dimasukkan per invoice (tanpa menambah pendapatan), muncul di Piutang dan bisa dilunasi di menu Invoice.
+- **Neraca & Laba Rugi → Aset Tetap → Impor aset dari Excel:** banyak aset sekaligus beserta penyusutan per bulan dan akumulasinya.
+
 ## Ubah transaksi, dana belum teridentifikasi, hapus batch
 - **Arus Kas:** tombol **Ubah** di setiap transaksi yang dicatat manual atau diimpor (bisa ubah tanggal, kas, akun, batch, nominal, keterangan, atau hapus). Perpindahan dana juga bisa diubah atau dihapus. Transaksi otomatis (pembayaran peserta, pencairan pengajuan, pembelian persediaan, pelunasan invoice, bayar utang) diubah dari menunya masing-masing.
 - **Dana masuk belum teridentifikasi (akun 2-1501):** buka **Ubah**, lalu **Alihkan ke pembayaran peserta** setelah pengirimnya ketahuan. Kalau bukan dari peserta, cukup ganti akunnya.

@@ -35,6 +35,11 @@ switch ($a) {
     case 'setting': act_setting();
     case 'backup': act_backup();
     case 'restore': act_restore();
+    case 'arsip_put': act_arsip_put();
+    case 'arsip_info': act_arsip_info();
+    case 'arsip_del': act_arsip_del();
+    case 'arsip_sum': act_arsip_sum();
+    case 'arsip_rows': act_arsip_rows();
     default: fail('Aksi tidak dikenal.', 404);
 }
 
@@ -84,6 +89,7 @@ function gm_view(array $cols): array {
     $cols['aset'] = [];
     $cols['kw'] = [];
     $cols['rutin'] = [];
+    $cols['amap'] = [];
     $cols['pd'] = array_map(fn($p) => ['no' => $p['no'] ?? ''], $cols['pd'] ?? []);
     return $cols;
 }
@@ -200,6 +206,100 @@ function act_file(): void {
     header('X-Content-Type-Options: nosniff');
     readfile($abs);
     exit;
+}
+
+/* ---------------- Arsip Kledo (khusus Direktur & Admin Keuangan) ---------------- */
+function need_kelola(): array {
+    $u = require_user();
+    if (!flags($u['peran'])['kelola']) fail('Arsip hanya untuk Direktur dan Admin Keuangan.', 403);
+    arsip_ensure();
+    return $u;
+}
+
+function arsip_insert_rows(PDO $pdo, array $rows): void {
+    $cols = ['per', 'tgl', 'acc', 'nm', 'src', 'kontak', 'desk', 'ref', 'no', 'd', 'k', 'awal'];
+    foreach (array_chunk($rows, 400) as $chunk) {
+        $sql = 'INSERT INTO arsip (' . implode(',', $cols) . ') VALUES ' . implode(',', array_fill(0, count($chunk), '(' . implode(',', array_fill(0, count($cols), '?')) . ')'));
+        $vals = [];
+        foreach ($chunk as $r) foreach ($cols as $c) $vals[] = $r[$c] ?? null;
+        $pdo->prepare($sql)->execute($vals);
+    }
+}
+
+function act_arsip_put(): void {
+    $u = need_kelola();
+    $b = body();
+    $per = (string)($b['per'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}$/', $per)) fail('Periode berkas tidak dikenali.');
+    $rows = $b['rows'] ?? [];
+    if (!is_array($rows) || count($rows) > 3000) fail('Data terlalu banyak dalam satu kiriman.');
+    $clean = [];
+    foreach ($rows as $r) {
+        if (!is_array($r) || count($r) < 11) fail('Format baris arsip tidak valid.');
+        [$tgl, $acc, $nm, $src, $kontak, $desk, $ref, $no, $d, $k, $awal] = $r;
+        if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', (string)$tgl) || !preg_match('/^[0-9A-Za-z.\-]{1,20}$/', (string)$acc)) fail('Tanggal atau kode akun arsip tidak valid.');
+        $clean[] = ['per' => $per, 'tgl' => $tgl, 'acc' => $acc, 'nm' => mb_substr((string)$nm, 0, 150), 'src' => mb_substr((string)$src, 0, 100),
+            'kontak' => mb_substr((string)$kontak, 0, 200), 'desk' => mb_substr((string)$desk, 0, 500), 'ref' => mb_substr((string)$ref, 0, 255),
+            'no' => mb_substr((string)$no, 0, 60), 'd' => round((float)$d, 2), 'k' => round((float)$k, 2), 'awal' => $awal ? 1 : 0];
+    }
+    $pdo = db();
+    $pdo->beginTransaction();
+    try {
+        if (!empty($b['reset'])) $pdo->prepare('DELETE FROM arsip WHERE per = ?')->execute([$per]);
+        if ($clean) arsip_insert_rows($pdo, $clean);
+        $pdo->commit();
+    } catch (Throwable $e) { $pdo->rollBack(); throw $e; }
+    if (!empty($b['last'])) audit_log($u, 'Mengunggah arsip Kledo periode ' . $per);
+    json_out(['ok' => true, 'n' => count($clean)]);
+}
+
+function act_arsip_info(): void {
+    need_kelola();
+    $r = db()->query('SELECT per, COUNT(*) n, SUM(awal=0) trx, MIN(CASE WHEN awal=0 THEN tgl END) a, MAX(tgl) b, SUM(CASE WHEN awal=0 THEN d ELSE 0 END) d, SUM(CASE WHEN awal=0 THEN k ELSE 0 END) k FROM arsip GROUP BY per ORDER BY per')->fetchAll();
+    json_out(['per' => $r]);
+}
+
+function act_arsip_del(): void {
+    $u = need_kelola();
+    $per = (string)(body()['per'] ?? '');
+    db()->prepare('DELETE FROM arsip WHERE per = ?')->execute([$per]);
+    audit_log($u, 'Menghapus arsip Kledo periode ' . $per);
+    json_out(['ok' => true]);
+}
+
+// saldo awal hanya dipakai dari berkas paling awal (berkas berikutnya membawa saldo awal yang sama)
+function arsip_first_per(): string {
+    return (string)(db()->query('SELECT per FROM arsip WHERE awal = 0 ORDER BY tgl, id LIMIT 1')->fetchColumn() ?: '');
+}
+
+function act_arsip_sum(): void {
+    need_kelola();
+    $s = db()->prepare("SELECT DATE_FORMAT(tgl, '%Y-%m') ym, acc, MAX(nm) nm, SUM(d) d, SUM(k) k FROM arsip WHERE awal = 0 OR per = ? GROUP BY ym, acc ORDER BY ym, acc");
+    $s->execute([arsip_first_per()]);
+    json_out(['rows' => $s->fetchAll(PDO::FETCH_NUM)]);
+}
+
+function act_arsip_rows(): void {
+    need_kelola();
+    $g = $_GET;
+    $w = ['(awal = 0 OR per = ?)']; $p = [arsip_first_per()];
+    if (!empty($g['accs'])) { $a = array_slice(array_filter(explode(',', (string)$g['accs'])), 0, 50); if ($a) { $w[] = 'acc IN (' . implode(',', array_fill(0, count($a), '?')) . ')'; array_push($p, ...$a); } }
+    if (!empty($g['acc'])) { $w[] = 'acc = ?'; $p[] = (string)$g['acc']; }
+    if (!empty($g['y'])) { $w[] = 'YEAR(tgl) = ?'; $p[] = (int)$g['y']; }
+    if (!empty($g['m'])) { $w[] = 'MONTH(tgl) = ?'; $p[] = (int)$g['m']; }
+    if (!empty($g['dari'])) { $w[] = 'tgl >= ?'; $p[] = (string)$g['dari']; }
+    if (!empty($g['sd'])) { $w[] = 'tgl <= ?'; $p[] = (string)$g['sd']; }
+    if (isset($g['q']) && trim((string)$g['q']) !== '') {
+        foreach (preg_split('/\s+/', trim((string)$g['q'])) as $t) { $w[] = "CONCAT_WS(' ', kontak, desk, ref, no, src) LIKE ?"; $p[] = '%' . $t . '%'; }
+    }
+    $where = implode(' AND ', $w);
+    $lim = max(1, min(20000, (int)($g['limit'] ?? 100))); $off = max(0, (int)($g['offset'] ?? 0));
+    $c = db()->prepare("SELECT COUNT(*), COALESCE(SUM(d),0), COALESCE(SUM(k),0) FROM arsip WHERE $where"); $c->execute($p);
+    [$n, $sd, $sk] = $c->fetch(PDO::FETCH_NUM);
+    $mode = (string)($g['mode'] ?? '');
+    $fields = $mode === 'rule' ? "id, DATE_FORMAT(tgl, '%Y-%m') ym, acc, d, k, LOWER(CONCAT_WS(' ', kontak, desk, ref, no)) t" : 'id, tgl, acc, nm, src, kontak, desk, ref, no, d, k';
+    $s = db()->prepare("SELECT $fields FROM arsip WHERE $where ORDER BY tgl, id LIMIT $lim OFFSET $off"); $s->execute($p);
+    json_out(['n' => (int)$n, 'd' => (float)$sd, 'k' => (float)$sk, 'rows' => $s->fetchAll(PDO::FETCH_NUM)]);
 }
 
 /* ---------------- Pengguna ---------------- */
@@ -343,7 +443,8 @@ function act_backup(): void {
     if (!flags($u['peran'])['kelola']) fail('Hanya Admin Keuangan dan Direktur yang bisa mengunduh cadangan.', 403);
     if (!class_exists('ZipArchive')) fail('Ekstensi ZIP di server tidak aktif. Aktifkan di pengaturan PHP hosting.', 500);
     $data = ['app' => 'keuangan-artha', 'schema' => SCHEMA_VERSION, 'dibuat' => date('c'), 'tables' => []];
-    foreach (['users', 'docs', 'settings', 'audit', 'files'] as $t) $data['tables'][$t] = db()->query("SELECT * FROM $t")->fetchAll();
+    arsip_ensure();
+    foreach (['users', 'docs', 'settings', 'audit', 'files', 'arsip'] as $t) $data['tables'][$t] = db()->query("SELECT * FROM $t")->fetchAll();
     $tmp = tempnam(sys_get_temp_dir(), 'bk');
     $z = new ZipArchive();
     $z->open($tmp, ZipArchive::OVERWRITE);
@@ -374,10 +475,14 @@ function act_restore(): void {
     $data = json_decode((string)$z->getFromName('data.json'), true);
     if (($data['app'] ?? '') !== 'keuangan-artha' || empty($data['tables']['users'])) fail('Isi berkas bukan cadangan dari sistem ini.');
     $pdo = db();
+    arsip_ensure();
+    $tables = ['users', 'docs', 'settings', 'audit', 'files'];
+    if (isset($data['tables']['arsip'])) $tables[] = 'arsip';
     $pdo->beginTransaction();
     try {
-        foreach (['users', 'docs', 'settings', 'audit', 'files'] as $t) {
+        foreach ($tables as $t) {
             $pdo->exec("DELETE FROM $t");
+            if ($t === 'arsip') { arsip_insert_rows($pdo, $data['tables']['arsip']); continue; }
             foreach ($data['tables'][$t] ?? [] as $row) {
                 $cols = array_keys($row);
                 foreach ($cols as $c) if (!preg_match('/^[a-z_]+$/', $c)) throw new Exception('Kolom tidak valid');
