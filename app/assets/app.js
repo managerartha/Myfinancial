@@ -123,7 +123,7 @@ VIEWS.dashboard=()=>{
 };
 
 VIEWS['arus-kas']=()=>{
- let rows=allTrx().filter(t=>(!F.kas||t.kas===F.kas)&&(!F.jenis||t.jenis===F.jenis)&&(!F.bln||t.tgl.startsWith(F.bln))&&(!F.plt||t.plt===F.plt)&&(!F.q||(t.ket+coaN(t.coa)).toLowerCase().includes(F.q.toLowerCase())));
+ let rows=allTrx().filter(t=>(!F.kas||t.kas===F.kas)&&(!F.jenis||t.jenis===F.jenis)&&(!F.bln||t.tgl.startsWith(F.bln))&&(!F.plt||t.plt===F.plt)&&(!F.coa||t.coa===F.coa)&&(!F.q||(t.ket+coaN(t.coa)).toLowerCase().includes(F.q.toLowerCase())));
  const sIn=rows.reduce((s,t)=>s+t.masuk,0),sOut=rows.reduce((s,t)=>s+t.keluar,0);
  const jp={masuk:'<span class="pill p-in">Masuk</span>',keluar:'<span class="pill p-out">Keluar</span>',transfer:'<span class="pill p-tr">Transfer</span>'};
  return `<div class="card"><div class="filters">
@@ -192,8 +192,8 @@ VIEWS.coa=()=>{
   <div class="filters" style="margin-bottom:12px"><div class="field"><label for="c-bln">Periode</label><select id="c-bln" onchange="coaBln=this.value;render()">${opt('','Semua periode',coaBln)+monthOpts(coaBln)}</select></div></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Akun</th>${KAS.map(k=>`<th class="num">${k.nama.replace('Bank ','')}</th>`).join('')}<th class="num">Total</th></tr></thead><tbody>
   ${codes.map(c=>{const vals=KAS.map(k=>cell(c,k.id)),tot=vals.reduce((a,b)=>a+b,0);
-   return `<tr><td style="white-space:nowrap"><span class="mono">${c}</span> ${coaN(c)}</td>${vals.map(v=>`<td class="num ${v>0?'in':v<0?'out':'mut'}">${v?nn(Math.abs(v))+(v<0?' (−)':''):'–'}</td>`).join('')}<td class="num"><b>${rp(tot)}</b></td></tr>`}).join('')}
-  </tbody></table></div></div>
+   return `<tr><td style="white-space:nowrap"><span class="mono">${c}</span> ${coaN(c)}</td>${vals.map((v,i)=>`<td class="num ${v>0?'in':v<0?'out':'mut'}">${v?`<a href="javascript:void 0" class="bb-link" style="color:inherit" onclick="F.kas='${KAS[i].id}';F.coa='${c}';F.bln=coaBln;F.jenis='';F.plt='';F.q='';location.hash='arus-kas'">${nn(Math.abs(v))+(v<0?' (−)':'')}</a>`:'–'}</td>`).join('')}<td class="num"><b><a href="javascript:void 0" class="bb-link" style="color:inherit" onclick="F.kas='';F.coa='${c}';F.bln=coaBln;F.jenis='';F.plt='';F.q='';location.hash='arus-kas'">${rp(tot)}</a></b></td></tr>`}).join('')}
+  </tbody></table></div><p class="mut" style="font-size:12.5px;margin:10px 0 0">Klik angka untuk melihat rincian transaksinya di Arus Kas.</p></div>
 `;
 };
 
@@ -1594,7 +1594,7 @@ function lrCalc(per){const from=per.length===4?per+'-01-01':per+'-01',to=per.len
  const R={rev:g('4'),hpp:g('5'),op:g('6'),lainIn:g('7'),lainOut:g('8'),from,to};const S=a=>a.reduce((s,x)=>s+x[1],0);
  R.pend=S(R.rev);R.tHpp=S(R.hpp);R.tOp=S(R.op);R.lln=S(R.lainIn)-S(R.lainOut);R.lk=R.pend-R.tHpp;R.lo=R.lk-R.tOp;R.lsp=R.lo+R.lln;R.pph=Math.max(0,Math.round(R.lsp*0.22));R.lb=R.lsp-R.pph;
  R.lintas=per.length===7?PLT.map(p=>({p,f:shareIn(p,per)})).filter(x=>x.f>0&&x.f<1):[];return R}
-function lrView(){const R=lrCalc(lapBln),yr=lapBln.length===4,row=(l,v,c='ind',code='')=>`<tr class="${c}"><td>${l}${code?` <span class="mono mut">${code}</span>`:''}</td><td class="num">${v===null?'':rp(v)}</td></tr>`;
+function lrView(){const R=lrCalc(lapBln),yr=lapBln.length===4,row=(l,v,c='ind',code='')=>`<tr class="${c}"><td>${code?`<a href="javascript:void 0" class="bb-link" onclick="bbOpen('${code}','${R.from}','${R.to}')">${l}</a>`:l}${code?` <span class="mono mut">${code}</span>`:''}</td><td class="num">${v===null?'':rp(v)}</td></tr>`;
  const ms=monthsWithData(),ys=[...new Set(ms.map(m=>m.slice(0,4)))];const rows=a=>a.map(([c,v])=>row(coaN(c),v,'ind',c)).join('');
  return `<div class="card"><h2><span>Laporan Laba Rugi <select aria-label="Periode" onchange="lapBln=this.value;render()" style="font-size:12.5px">${ys.map(y=>opt(y,'Tahun '+y+' (Jan–Des)',lapBln)).join('')+ms.map(m=>opt(m,BLNF[+m.slice(5)-1]+' '+m.slice(0,4),lapBln)).join('')}</select></span>
   <span class="row"><button class="btn sm" onclick="xlsTables('Laba Rugi '+lapBln)">Unduh Excel</button><button class="btn sm" onclick="printEl(document.querySelector('#view .card'))">Cetak / PDF</button></span></h2>
@@ -1626,7 +1626,7 @@ function neracaView(){const d1=nrDate(nrD),D1=d1>today?today:d1,N1=nrcAt(D1),d2=
  const keys=sec=>{const m=new Map();[N1,N2].forEach(N=>N&&N[sec].forEach(x=>m.set(x[1],x[0])));return [...m.entries()].sort((a,b)=>a[0]<b[0]?-1:1)};
  const get=(N,sec,code)=>{if(!N)return null;const x=N[sec].find(r=>r[1]===code);return x?x[2]:0};
  const cell=v=>v===null?'<td class="num mut">–</td>':`<td class="num">${rp(v)}</td>`;
- const rowsOf=sec=>keys(sec).map(([code,nama])=>`<tr class="ind"><td>${esc(nama)} <span class="mono mut">${code}</span></td>${cell(get(N1,sec,code))}${two?cell(get(N2,sec,code)):''}</tr>`).join('');
+ const rowsOf=sec=>keys(sec).map(([code,nama])=>`<tr class="ind"><td>${/^\d-\d{4}$/.test(code)?`<a href="javascript:void 0" class="bb-link" onclick="bbOpen('${code}','','${D1}')">${esc(nama)}</a>`:esc(nama)} <span class="mono mut">${code}</span></td>${cell(get(N1,sec,code))}${two?cell(get(N2,sec,code)):''}</tr>`).join('');
  const tot=(l,f,cls='sub')=>`<tr class="${cls}"><td>${l}</td>${cell(f(N1))}${two?cell(N2?f(N2):null):''}</tr>`;
  const head=l=>`<tr class="sub"><td>${l}</td><td></td>${two?'<td></td>':''}</tr>`;
  const th=`<thead><tr><th>Akun</th><th class="num">${nrLbl(nrD)}</th>${two?`<th class="num">${tgF(d2)}</th>`:''}</tr></thead>`;
@@ -2534,5 +2534,24 @@ getCol=function(c){return c==='amap'?AMAP:_getColA(c)};setCol=function(c,v){if(c
 TITLES.arsip=['Arsip Kledo','Riwayat transaksi sistem lama: laba rugi & neraca per tahun, pencarian, laba rugi gabungan untuk SPT'];
 MENU.forEach(g=>{if(g[0]==='Laporan')g[1].push(['arsip','Arsip Kledo',''])});
 ensureCoa=function(){if(!ROLES[ROLE]||!ROLES[ROLE].kelola)return;let ch=0;[['6-1110','Fee Marketing Karyawan','Beban Operasional'],['1-1701','Investasi Saham','Aset'],['1-1304','Piutang Direksi & Pemegang Saham','Aset']].forEach(c=>{if(!COA.some(x=>x[0]===c[0])){COA.push(c);ch=1}});if(ch)COA.sort((a,b)=>a[0]<b[0]?-1:1)};
+
+/* ---------- rincian per akun (buku besar) ---------- */
+let BB=null;
+function bbOpen(a,from,to){const sg=normSign(a),pl=/^[4-8]/.test(a),L=journal().filter(l=>l.a===a&&l.t<=to&&!(pl&&from&&l.t<from)).sort((x,y)=>x.t<y.t?-1:x.t>y.t?1:0).map(l=>({...l,r:(l.r||'').replace(/(PLT-\d{4}-\d{2})/,(m)=>{const n=(PLT.find(p=>p.kode===m)||{}).nama;return m+(n?' · '+n:'')})}));let awal=0;const rows=[];L.forEach(l=>{if(from&&l.t<from)awal+=l.v;else rows.push(l)});
+ let run=awal;const body=rows.map(l=>{run+=l.v;return `<tr><td class="num" style="white-space:nowrap">${tg(l.t)}</td><td style="font-size:12.5px">${esc(l.r||'')}</td><td class="num">${l.v>0?nn(l.v):''}</td><td class="num">${l.v<0?nn(-l.v):''}</td><td class="num">${nn(sg*run)}</td></tr>`}).join('');
+ const td=rows.reduce((s,l)=>s+(l.v>0?l.v:0),0),tk=rows.reduce((s,l)=>s+(l.v<0?-l.v:0),0);BB={a,from,to,awal,rows,sg};
+ showModal(`<h3>Rincian akun <span class="mono">${a}</span> ${esc(coaN(a))}</h3><div class="mut" style="font-size:12.5px;margin-bottom:10px">${from?tgF(from)+' – ':'s.d. '}${tgF(to)} · ${rows.length} baris jurnal</div>
+  <div class="tbl-wrap" style="max-height:60vh;overflow:auto"><table class="tbl"><thead><tr><th>Tanggal</th><th>Keterangan</th><th class="num">Debit</th><th class="num">Kredit</th><th class="num">Saldo</th></tr></thead><tbody>
+  ${from&&!pl?`<tr><td></td><td><i>Saldo sebelum ${tgF(from)}</i></td><td></td><td></td><td class="num">${nn(sg*awal)}</td></tr>`:''}${body||'<tr><td colspan="5" class="mut">Tidak ada transaksi.</td></tr>'}
+  </tbody><tfoot><tr><td colspan="2">Total</td><td class="num">${nn(td)}</td><td class="num">${nn(tk)}</td><td class="num">${nn(sg*run)}</td></tr></tfoot></table></div>
+  <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" onclick="bbXlsx()">Unduh Excel</button><button class="btn pri" onclick="this.closest('.modal-bg').remove()">Tutup</button></div>`);
+ const ms=document.querySelectorAll('.modal-bg .modal');if(ms.length)ms[ms.length-1].style.width='min(980px,100%)'}
+function bbXlsx(){if(!BB||!window.XLSX)return;const {a,from,to,awal,rows,sg}=BB;let run=awal;const aoa=[['Rincian akun '+a+' '+coaN(a)],[(from?from+' s.d. ':'s.d. ')+to],[],['Tanggal','Keterangan','Debit','Kredit','Saldo']];
+ if(from)aoa.push(['','Saldo sebelum '+from,'','',Math.round(sg*awal)]);rows.forEach(l=>{run+=l.v;aoa.push([l.t,l.r||'',l.v>0?Math.round(l.v):'',l.v<0?Math.round(-l.v):'',Math.round(sg*run)])});
+ const ws=XLSX.utils.aoa_to_sheet(aoa),wb=XLSX.utils.book_new();ws['!cols']=[{wch:12},{wch:60},{wch:16},{wch:16},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'Rincian');XLSX.writeFile(wb,'Rincian akun '+a+'.xlsx')}
+F.coa=F.coa||'';
+const _arusKasB=VIEWS['arus-kas'];
+VIEWS['arus-kas']=()=>{let h=_arusKasB();if(!F.coa)return h;const i=h.indexOf('</div></div>')+12;
+ return h.slice(0,i)+`<div class="note" style="margin-bottom:14px">Menampilkan akun <b><span class="mono">${F.coa}</span> ${esc(coaN(F.coa))}</b>${F.kas?' di '+kasN(F.kas):''}. <button class="btn sm" onclick="F.coa='';render()">Tampilkan semua akun</button></div>`+h.slice(i)};
 
 boot();

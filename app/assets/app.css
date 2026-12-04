@@ -261,3 +261,5 @@ html{max-width:100%;overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 .doc .hd .co{min-width:0}.doc .hd .co div{font-size:11.5px;line-height:1.45}
 .doc .hd>div:last-child{text-align:right}.doc .hd h3{white-space:nowrap}
 @media (max-width:480px){.doc .hd{gap:10px}.doc .hd img{height:30px!important}.doc .hd h3{font-size:15px;letter-spacing:.08em}.doc .hd .co div{font-size:10.5px}}
+
+.bb-link{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}.bb-link:hover{color:var(--accent)}
