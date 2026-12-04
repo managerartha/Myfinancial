@@ -395,7 +395,6 @@ function kwDoc(k){return `<div class="kw"><div class="hd" style="margin-bottom:6
  <div class="line"><span>Telah terima dari</span><b>${esc(k.dari)}</b></div>
  <div class="line"><span>Uang sejumlah</span><i>${terbilang(k.n)}</i></div>
  <div class="line"><span>Untuk pembayaran</span><span>${esc(k.untuk)}</span></div>
- <div class="line"><span>Diterima melalui</span><span>${kasN(k.kas)}</span></div>
  <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap"><span class="amt">${rp(k.n)},-</span>
  <div style="text-align:center;width:180px">${sigBlock(k.by,(co('kota')||'Jakarta')+', '+tgF(k.tgl))}</div></div></div>`}
 function saveKw(){const n=parseInt(($('k-n').value||'').replace(/\D/g,''))||0,d=$('k-dari').value.trim(),u=$('k-untuk').value.trim();
@@ -2664,5 +2663,31 @@ async function arsDetN(key,asOf,mode){const un=key[0]==='?',acc0=un?key.slice(1)
 /* neraca sistem: Laba tahun berjalan diarahkan ke laporan laba rugi */
 const _bbOpenN=bbOpen;
 bbOpen=function(a,from,to){if(a==='3-1301'){lapTab='lr';lapBln=to.slice(0,4);render();toast('Rincian laba tahun berjalan ada di Laba Rugi '+to.slice(0,4)+'. Klik akun di sana untuk melihat transaksinya.');return}return _bbOpenN(a,from,to)};
+
+/* ---------- Ringkasan: pelatihan terlaris tahun ini ---------- */
+const TOP_CAT=[['Ahli K3 Umum BNSP',/ahli k3 umum bnsp|bnsp online|bnsp offline|\bbnsp\b.*\bbatch\b/],['Ahli K3 Umum Kemnaker',/calon ahli k3 umum|\bak3u\b|ahli k3 umum/],['K3 Konstruksi',/konstruksi/],['Ahli K3 Listrik',/listrik/],
+ ['Petugas P3K',/p3k/],['Kerja di Ketinggian',/ketinggian|\btkpt\b|\btkbt\b/],['Pengurusan SKP & Lisensi',/\bskp\b|lisensi|penerbitan baru/],['Penanggulangan Kebakaran',/kebakaran|\bfire\b|damkar/],['K3 Migas',/migas|\bbbm\b/],
+ ['Operator & Alat Berat',/operator|forklift|excavator|boiler|crane|rigger/],['Lingkungan (PPPU/PPPLB3)',/\bpppu\b|ppplb3|lingkungan|limbah/],['Basic Safety Training',/basic safety/],['Auditor SMK3',/smk3|auditor/],['HSE Training',/\bhse\b/],['Hazops',/hazop/]];
+const topCat=t=>{t=String(t||'').toLowerCase();if(/penginapan|ongkir|pengiriman fasilitas/.test(t))return null;for(const [n,r] of TOP_CAT)if(r.test(t))return n;return 'Lainnya'};
+let TOPD={y:'',sort:'rev',cache:{},loading:''};
+async function topLoad(y){if(TOPD.loading===y)return;TOPD.loading=y;const m0=dataMulai();let rows=[];
+ try{if(y<=addDays(m0,-1).slice(0,4))rows=(await api('arsip_rows&accs=4-40000&limit=20000&y='+y+'&sd='+addDays(m0,-1))).rows}catch(e){rows=[]}
+ const A={};rows.forEach(r=>{const o={acc:r[2],t:[r[5],r[6],r[7],r[8]].join(' ').toLowerCase(),v:(+r[10])-(+r[9])};const ru=ruleOf(o.acc,o.t);if(ru&&/^2-/.test(ru.coa))return;
+  const c=topCat(r[6]+' '+r[7]);if(!c)return;A[c]=A[c]||{rev:0,n:0,ars:0,sys:0};A[c].rev+=o.v;A[c].ars+=o.v;if(o.v>0)A[c].n++});
+ TOPD.cache[y]=A;TOPD.loading='';render()}
+function topData(y){const base=TOPD.cache[y];if(!base)return null;const D=JSON.parse(JSON.stringify(base)),rev={};
+ journal().forEach(l=>{const m=/^Pendapatan (PLT-\d{4}-\d{2})/.exec(l.r||'');if(!m||!l.t.startsWith(y)||!sysInc(l.a))return;rev[m[1]]=(rev[m[1]]||0)-l.v});
+ Object.entries(rev).forEach(([k,v])=>{const p=PLT.find(x=>x.kode===k);if(!p)return;const c=topCat(p.nama)||'Lainnya';D[c]=D[c]||{rev:0,n:0,ars:0,sys:0};D[c].rev+=v;D[c].sys+=v;
+  D[c].n+=p.tipe==='IHT'?(+p.peserta||0):PES.filter(x=>x.plt===k&&!x.batal&&paid(x)>0).length});
+ return Object.entries(D).map(([nama,x])=>({nama,...x})).filter(x=>Math.round(x.rev)>0)}
+function topCard(){if(!ROLES[ROLE].kelola)return'';const ys=[...new Set([today.slice(0,4)].concat(typeof arsYms==='function'&&ARS.sum?arsYms().map(m=>m.slice(0,4)):[]))].sort().reverse();if(!TOPD.y)TOPD.y=today.slice(0,4);const y=TOPD.y;
+ if(!TOPD.cache[y]){setTimeout(()=>topLoad(y),0);return `<div class="card"><h2>Pelatihan terlaris ${y}</h2><p class="mut">Menghitung…</p></div>`}
+ const L=(topData(y)||[]).sort((a,b)=>TOPD.sort==='n'?b.n-a.n||b.rev-a.rev:b.rev-a.rev),top=L.slice(0,10),max=Math.max(1,...top.map(x=>TOPD.sort==='n'?x.n:x.rev)),tot=L.reduce((s,x)=>s+x.rev,0),m0=dataMulai();
+ return `<div class="card"><h2><span>Pelatihan terlaris <select aria-label="Tahun" onchange="TOPD.y=this.value;render()" style="font-size:12.5px">${ys.map(x=>opt(x,x,y)).join('')}</select></span>
+  <span class="row"><select aria-label="Urutkan" onchange="TOPD.sort=this.value;render()" style="font-size:12.5px">${opt('rev','Urut pendapatan',TOPD.sort)+opt('n','Urut jumlah terjual',TOPD.sort)}</select></span></h2>
+  ${top.length?`<div class="sp top-sp">${top.map((x,i)=>{const val=TOPD.sort==='n'?x.n:x.rev;return `<div class="sp-row"><div class="sp-n"><b>${i+1}. ${esc(x.nama)}</b><small>${x.n} terjual · ${pct(x.rev,tot)} dari pendapatan</small></div><div class="sp-trk"><div class="sp-fill ${i===0?'top':''}" style="width:${(val/max*100).toFixed(1)}%"></div></div><div class="sp-v"><b>${jt(x.rev)}</b><small>${rp(x.rev)}</small></div></div>`}).join('')}</div>`:'<div class="empty">Belum ada penjualan di tahun ini.</div>'}
+  <p class="note" style="margin:12px 0 0">${y<m0.slice(0,4)?'Data dari arsip Kledo.':y===m0.slice(0,4)?'Sebelum '+tgF(m0)+' dari arsip Kledo, sesudahnya dari batch di sistem baru (pendapatan diakui per hari pelatihan).':'Dari batch di sistem baru.'} "Terjual" = jumlah peserta/tagihan. Jenis pelatihan dikenali dari nama produk/batch; yang tidak dikenali masuk "Lainnya". Penginapan dan ongkir tidak dihitung.</p></div>`}
+const _dashTop=VIEWS.dashboard;
+VIEWS.dashboard=()=>{const h=_dashTop();return h+topCard()};
 
 boot();

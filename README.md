@@ -100,6 +100,9 @@ Semua aturan ini diperiksa di **server**, bukan hanya disembunyikan di tampilan.
 ## Impor transaksi arus kas dari Excel
 Menu **Kas → Arus Kas → Impor Excel** (Admin Keuangan). Kolom: Tanggal, Kas, Jenis (Masuk/Keluar/Transfer), Akun (kode COA), Keterangan, Batch (opsional, kode atau kata kunci nama batch), Nominal, Ke Kas (untuk transfer). Sistem menampilkan pratinjau, menolak baris yang kas/akun/batch-nya tidak dikenal atau sudah pernah diimpor, lalu mengimpor sisanya sekaligus. Format contoh bisa diunduh dari tombol **Unduh format**.
 
+## Ringkasan: pelatihan terlaris
+Kartu **Pelatihan terlaris** di Ringkasan (Direktur & Admin Keuangan): peringkat jenis pelatihan per tahun berdasarkan pendapatan atau jumlah terjual. Sebelum tanggal mulai diambil dari arsip Kledo, sesudahnya dari batch di sistem. Jenis pelatihan dikenali dari nama produk/batch.
+
 ## Arsip Kledo
 Menu **Laporan → Arsip Kledo** (Direktur & Admin Keuangan).
 - **Data Arsip:** unggah file Buku Besar dari Kledo (Laporan → Buku Besar → semua akun → Ekspor Excel). Boleh beberapa file sekaligus; mengunggah ulang periode yang sama menggantikan datanya.

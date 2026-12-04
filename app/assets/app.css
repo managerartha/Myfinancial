@@ -263,3 +263,6 @@ html{max-width:100%;overflow-x:hidden}body{max-width:100%;overflow-x:clip}
 @media (max-width:480px){.doc .hd{gap:10px}.doc .hd img{height:30px!important}.doc .hd h3{font-size:15px;letter-spacing:.08em}.doc .hd .co div{font-size:10.5px}}
 
 .bb-link{color:inherit;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}.bb-link:hover{color:var(--accent)}
+
+.top-sp .sp-row{grid-template-columns:minmax(0,260px) minmax(0,1fr) 150px}.top-sp .sp-v small{white-space:nowrap}
+@media (max-width:700px){.top-sp .sp-row{grid-template-columns:minmax(0,1fr) 110px}.top-sp .sp-trk{display:none}}
