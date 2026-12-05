@@ -172,3 +172,8 @@ app/
 ### Arus Kas: kolom saldo & cari akun
 - Tabel Arus Kas punya kolom **Saldo** (saldo setelah tiap transaksi). Kalau filter Kas dipilih, yang tampil saldo kas itu; kalau "Semua kas", total saldo semua kas. Saldo dihitung dari semua transaksi kas tersebut, jadi tetap benar walau difilter bulan/akun/kata kunci.
 - Pilihan **Akun (COA)** di form catat/ubah transaksi, pengajuan dana, kuitansi, dan tagihan rutin bisa diketik untuk mencari (kode atau nama, mis. "admin bank") atau di-scroll. Panah atas/bawah + Enter untuk memilih.
+
+### Catat transaksi: beberapa baris + lampiran bukti
+- Form **+ Catat transaksi** di Arus Kas bisa berisi beberapa baris akun sekaligus (mis. biaya + admin bank). Isi Tanggal, Kas, Jenis, Keterangan, lalu tiap baris: Akun, Deskripsi (opsional), Pelatihan (opsional), Nominal. Klik **+ Tambah baris** untuk baris baru.
+- Tiap baris disimpan sebagai transaksi kas sendiri (jurnal tetap per akun), ditandai satu grup.
+- **Lampiran bukti bayar**: bisa pilih atau tarik & lepas beberapa file (PDF/JPG/PNG). Lampiran tampil di kolom Keterangan dan bisa dibuka dengan klik. Lampiran juga bisa ditambah/dilepas lewat tombol **Ubah** pada transaksi lama.

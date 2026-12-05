@@ -135,19 +135,10 @@ VIEWS['arus-kas']=()=>{
    <div class="field" style="flex:1;min-width:160px"><label for="f-q">Cari keterangan / akun</label><input id="f-q" value="${esc(F.q)}" placeholder="mis. honor, sewa, Kalbe" onchange="F.q=this.value;render()"></div>
    ${ROLES[ROLE].cair?`<button class="btn pri" onclick="addOpen=!addOpen;render()">${addOpen?'Tutup form':'+ Catat transaksi'}</button>`:''}
   </div></div>
-  ${addOpen?`<div class="card"><h2>Catat transaksi baru <small>otomatis jadi jurnal: kas ↔ akun lawan</small></h2><div class="form">
-   <div class="field"><label for="n-tgl">Tanggal</label><input type="date" id="n-tgl" value="${today}"></div>
-   <div class="field"><label for="n-kas">Kas</label><select id="n-kas">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select></div>
-   <div class="field"><label for="n-jenis">Jenis</label><select id="n-jenis">${opt('keluar','Uang keluar')+opt('masuk','Uang masuk')}</select></div>
-   <div class="field"><label for="n-coa">Akun (COA)</label><select id="n-coa">${COA.filter(c=>!c[0].startsWith('1-1')&&coaActive(c)).map(c=>opt(c[0],c[0]+' '+c[1])).join('')}</select></div>
-   <div class="field"><label for="n-plt">Pelatihan (opsional)</label><select id="n-plt">${pltOpts('','Bukan biaya pelatihan')}</select></div>
-   <div class="field"><label for="n-n">Nominal (Rp)</label><input id="n-n" inputmode="numeric" placeholder="0"></div>
-   <div class="field full"><label for="n-ket">Keterangan</label><input id="n-ket" placeholder="mis. Pembelian snack peserta"></div>
-   <div class="full row"><button class="btn pri" onclick="addTrx()">Simpan transaksi</button><span class="err" id="n-err"></span></div>
-  </div></div>`:''}
+  ${addOpen?trxNewForm():''}
   <div class="sum"><span>${rows.length} transaksi</span><span>Masuk <b class="in">${rp(sIn)}</b></span><span>Keluar <b class="out">${rp(sOut)}</b></span><span>Selisih <b>${rp(sIn-sOut)}</b></span></div>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun</th><th>Keterangan</th><th>Pelatihan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num" title="${F.kas?'Saldo '+esc(kasN(F.kas))+' setelah transaksi ini':'Total saldo semua kas setelah transaksi ini'}">${F.kas?'Saldo':'Saldo semua kas'}</th><th></th></tr></thead><tbody>
-  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td><td class="num"><b>${nn(_sal.get(t))}</b></td><td>${trxAct(t)}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
+  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}${trxFiles(t)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td><td class="num"><b>${nn(_sal.get(t))}</b></td><td>${trxAct(t)}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
   </tbody></table></div>`;
 };
 function addTrx(){
@@ -2227,7 +2218,7 @@ async function uploadPdf(f){const img=BUKTI_IMG.test(f.type)||/\.(jpe?g|png|webp
  window.addEventListener('dragover',e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e);if(z!==cur){clr();if(z){z.classList.add('drag');cur=z}}e.dataTransfer.dropEffect=z?'copy':'none'});
  window.addEventListener('dragleave',e=>{if(!e.relatedTarget)clr()});
  window.addEventListener('drop',e=>{if(!hasF(e))return;e.preventDefault();const z=zone(e);clr();if(!z)return;const inp=document.getElementById(z.dataset.drop),f=e.dataTransfer.files;if(!inp||!f.length)return;
-  try{const dt=new DataTransfer();dt.items.add(f[0]);inp.files=dt.files}catch(err){}inp.dispatchEvent(new Event('change',{bubbles:true}));toast('File '+f[0].name+' dipilih.')})})();
+  try{const dt=new DataTransfer();(inp.multiple?[...f]:[f[0]]).forEach(x=>dt.items.add(x));inp.files=dt.files}catch(err){}inp.dispatchEvent(new Event('change',{bubbles:true}));toast(inp.multiple&&f.length>1?f.length+' file dipilih.':'File '+f[0].name+' dipilih.')})})();
 
 /* ---------- hapus peserta (salah input / sudah batal & direfund sebelum pakai sistem) ---------- */
 function pesDelOk(x){return ROLES[ROLE].cair&&!x.batal&&!(x.riwayat||[]).length&&!KOM.some(k=>k.ref===x.id||k.pes===x.id)&&!PD.some(p=>p.refund===x.id)&&!x.bayar.some(b=>lockErr(b.tgl))}
@@ -2759,7 +2750,61 @@ function coaPick(sel){if(!sel||sel.dataset.cp)return;sel.dataset.cp='1';
  inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)close()},150));
  lst.addEventListener('mousedown',e=>{e.preventDefault();const d=e.target.closest('.cp-o');if(d)pick(+d.dataset.i)});
  sel.addEventListener('change',()=>{if(document.activeElement!==inp)inp.value=cur()})}
-function coaPickAll(){CP_IDS.forEach(id=>coaPick($(id)))}
+function coaPickAll(){CP_IDS.forEach(id=>coaPick($(id)));document.querySelectorAll('select.cp-sel').forEach(coaPick)}
 {const _renderCP=render;render=function(...a){const r=_renderCP.apply(this,a);try{coaPickAll()}catch(e){console.error(e)}return r}}
+
+/* ---------- catat transaksi: beberapa baris akun sekaligus + lampiran bukti ---------- */
+let NT=null;
+function ntInit(){NT={tgl:today,kas:F.kas&&KAS.some(k=>k.id===F.kas&&!k.arsip)?F.kas:(KAS.find(k=>!k.arsip)||{}).id,jenis:'keluar',ket:'',rows:[{coa:'',ket:'',plt:'',n:''}],files:[],up:0,err:''}}
+const ntCoas=()=>COA.filter(c=>!c[0].startsWith('1-1')&&coaActive(c));
+const ntTot=()=>NT.rows.reduce((s,r)=>s+(parseInt(String(r.n).replace(/\D/g,''))||0),0);
+function ntSum(){const el=$('nt-tot');if(el)el.textContent=rp(ntTot())}
+function trxNewForm(){if(!NT)ntInit();const cs=ntCoas();
+ const row=(r,i)=>`<div class="nt-row">
+  <div class="nt-c"><span class="nt-l">Akun</span><select id="nr-coa-${i}" class="cp-sel" aria-label="Akun baris ${i+1}" onchange="NT.rows[${i}].coa=this.value">${opt('','Pilih akun…',r.coa)+cs.map(c=>opt(c[0],c[0]+' '+c[1],r.coa)).join('')}</select></div>
+  <div class="nt-c"><span class="nt-l">Deskripsi</span><input aria-label="Deskripsi baris ${i+1}" value="${esc(r.ket)}" placeholder="${i?'mis. Biaya admin transfer':'kosongkan = pakai keterangan'}" oninput="NT.rows[${i}].ket=this.value"></div>
+  <div class="nt-c"><span class="nt-l">Pelatihan</span><select aria-label="Pelatihan baris ${i+1}" onchange="NT.rows[${i}].plt=this.value">${pltOpts(r.plt,'Bukan biaya pelatihan')}</select></div>
+  <div class="nt-c"><span class="nt-l">Nominal (Rp)</span><input class="num" inputmode="numeric" aria-label="Nominal baris ${i+1}" value="${esc(r.n)}" placeholder="0" oninput="NT.rows[${i}].n=this.value;ntSum()"></div>
+  <button class="btn sm danger nt-x" type="button" title="Hapus baris" aria-label="Hapus baris ${i+1}" ${NT.rows.length>1?'':'disabled'} onclick="NT.rows.splice(${i},1);render()">✕</button></div>`;
+ return `<div class="card"><h2>Catat transaksi baru <small>otomatis jadi jurnal: kas ↔ akun lawan</small></h2><div class="form">
+  <div class="field"><label for="n-tgl">Tanggal</label><input type="date" id="n-tgl" value="${NT.tgl}" onchange="NT.tgl=this.value"></div>
+  <div class="field"><label for="n-kas">Kas</label><select id="n-kas" onchange="NT.kas=this.value">${kasOpts(NT.kas)}</select></div>
+  <div class="field"><label for="n-jenis">Jenis</label><select id="n-jenis" onchange="NT.jenis=this.value">${opt('keluar','Uang keluar',NT.jenis)+opt('masuk','Uang masuk',NT.jenis)}</select></div>
+  <div class="field"><label for="n-ket">Keterangan</label><input id="n-ket" value="${esc(NT.ket)}" placeholder="mis. Pembelian snack peserta" oninput="NT.ket=this.value"></div>
+  <div class="field full"><div class="nt-head"><span>Akun</span><span>Deskripsi</span><span>Pelatihan (opsional)</span><span class="num">Nominal (Rp)</span><span></span></div>
+   ${NT.rows.map(row).join('')}
+   <div class="row" style="justify-content:space-between;margin-top:8px"><button class="btn sm" type="button" onclick="NT.rows.push({coa:'',ket:'',plt:'',n:''});render()">+ Tambah baris</button><span>Total <b class="num" id="nt-tot">${rp(ntTot())}</b></span></div></div>
+  <div class="field full dropz" data-drop="nt-file"><label for="nt-file">Lampiran bukti bayar <span class="mut" style="font-weight:400">(opsional · PDF/JPG/PNG · bisa beberapa file · tarik & lepas ke sini)</span></label>
+   <input type="file" id="nt-file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic" onchange="ntUpload([...this.files]);this.value=''">
+   <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${NT.files.map((f,i)=>`<span class="row" style="gap:2px">${chip({bukti:f})}<button class="btn sm" type="button" title="Lepas lampiran" aria-label="Lepas lampiran ${esc(f.nama)}" onclick="NT.files.splice(${i},1);render()">✕</button></span>`).join('')}${NT.up?`<span class="mut">Mengunggah ${NT.up} file…</span>`:''}</div></div>
+  <div class="full row"><button class="btn pri" onclick="addTrxM()" ${NT.up?'disabled':''}>Simpan transaksi</button><button class="btn" type="button" onclick="ntInit();render()">Kosongkan</button><span class="err" id="n-err">${esc(NT.err||'')}</span></div>
+ </div></div>`}
+async function ntUpload(fs){if(!fs.length)return;const st=NT;for(const f of fs){const pe=pdfErr(f);if(pe){toast(f.name+': '+pe);continue}st.up++;render();
+ try{const up=await uploadPdf(f);st.files.push({id:up.id,nama:up.nama,size:up.size})}catch(e){toast(f.name+': '+e.message)}st.up--;render()}}
+function addTrxM(){const e=m=>{NT.err=m;const el=$('n-err');if(el)el.textContent=m};
+ const rows=NT.rows.map(r=>({...r,n:parseInt(String(r.n).replace(/\D/g,''))||0})).filter(r=>r.n||r.coa||r.ket.trim());
+ if(!rows.length)return e('Isi minimal satu baris (akun dan nominal).');
+ for(let i=0;i<rows.length;i++){const r=rows[i];if(!r.coa)return e('Baris '+(i+1)+': pilih akunnya.');if(!r.n)return e('Baris '+(i+1)+': isi nominal.');if(!(r.ket.trim()||NT.ket.trim()))return e('Baris '+(i+1)+': isi deskripsi, atau isi Keterangan di atas.')}
+ if(!NT.tgl)return e('Isi tanggal.');{const le=lockErr(NT.tgl);if(le)return e(le)}
+ const tot=rows.reduce((s,r)=>s+r.n,0),kas=NT.kas,j=NT.jenis;
+ if(j==='keluar'&&saldo(kas)<tot)return e('Saldo '+kasN(kas)+' tidak cukup ('+rp(saldo(kas))+').');
+ const grp=rows.length>1?'G'+Date.now().toString(36):'',files=NT.files.map(f=>({...f}));
+ rows.forEach(r=>{const ket=r.ket.trim()?(NT.ket.trim()&&rows.length>1?NT.ket.trim()+' · '+r.ket.trim():r.ket.trim()):NT.ket.trim();
+  const d={id:uid(),tgl:NT.tgl,kas,coa:r.coa,ket,plt:r.plt,masuk:j==='masuk'?r.n:0,keluar:j==='keluar'?r.n:0};if(grp)d.grp=grp;if(files.length)d.bukti=files;TRX.push(d)});
+ audit('Mencatat transaksi kas '+tg(NT.tgl)+' '+kasN(kas)+' '+rp(tot)+' ('+rows.length+' baris'+(files.length?', '+files.length+' lampiran':'')+')');
+ addOpen=false;NT=null;toast('Transaksi tersimpan'+(rows.length>1?' ('+rows.length+' baris)':'')+'. Saldo '+kasN(kas)+' sekarang '+rp(saldo(kas))+'.');render()}
+function trxFiles(t){const b=t._t&&t._t.bukti;if(!b||!b.length)return'';return `<div class="row" style="flex-wrap:wrap;gap:4px;margin-top:4px">${b.map(f=>chip({bukti:f})).join('')}</div>`}
+/* lampiran di form Ubah transaksi */
+const _trxEdPanelF=trxEdPanel;
+trxEdPanel=function(){let h=_trxEdPanelF();const t=TRX.find(x=>x.id===trxEd);if(!h||!t)return h;const b=t.bukti||[],lk=!!lockErr(t.tgl);
+ const box=`<div class="field full dropz" ${lk?'':'data-drop="e-file"'}><label for="e-file">Lampiran bukti bayar <span class="mut" style="font-weight:400">${lk?'':'(bisa beberapa file · tarik & lepas ke sini)'}</span></label>
+  ${lk?'':`<input type="file" id="e-file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic" onchange="trxAttach([...this.files]);this.value=''">`}
+  <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${b.map((f,i)=>`<span class="row" style="gap:2px">${chip({bukti:f})}${lk?'':`<button class="btn sm" type="button" title="Lepas lampiran" aria-label="Lepas lampiran ${esc(f.nama)}" onclick="trxUnattach(${i})">✕</button>`}</span>`).join('')||'<span class="mut">Belum ada lampiran.</span>'}</div></div>`;
+ const k='<div class="full row"><button class="btn pri" onclick="trxSave()">';return h.includes(k)?h.replace(k,box+k):h};
+async function trxAttach(fs){const t=TRX.find(x=>x.id===trxEd);if(!t)return;let n=0;for(const f of fs){const pe=pdfErr(f);if(pe){toast(f.name+': '+pe);continue}
+ try{const up=await uploadPdf(f);t.bukti=(t.bukti||[]).concat([{id:up.id,nama:up.nama,size:up.size}]);n++}catch(e){toast(f.name+': '+e.message)}}
+ if(n){audit('Melampirkan '+n+' bukti ke transaksi kas '+tg(t.tgl)+': '+t.ket);toast(n+' lampiran ditambahkan.');render()}}
+function trxUnattach(i){const t=TRX.find(x=>x.id===trxEd);if(!t||!t.bukti)return;const f=t.bukti[i];if(!f||!confirm('Lepas lampiran '+f.nama+' dari transaksi ini?'))return;
+ t.bukti=t.bukti.filter((_,j)=>j!==i);if(!t.bukti.length)delete t.bukti;audit('Melepas lampiran '+f.nama+' dari transaksi kas '+tg(t.tgl));render()}
 
 boot();
