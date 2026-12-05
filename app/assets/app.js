@@ -123,7 +123,8 @@ VIEWS.dashboard=()=>{
 };
 
 VIEWS['arus-kas']=()=>{
- let rows=allTrx().filter(t=>(!F.kas||t.kas===F.kas)&&(!F.jenis||t.jenis===F.jenis)&&(!F.bln||t.tgl.startsWith(F.bln))&&(!F.plt||t.plt===F.plt)&&(!F.coa||t.coa===F.coa)&&(!F.q||(t.ket+coaN(t.coa)).toLowerCase().includes(F.q.toLowerCase())));
+ const _all=allTrx(),_sal=new Map();{const run={};let tot=KAS.reduce((s,k)=>s+(+k.awal||0),0);KAS.forEach(k=>run[k.id]=+k.awal||0);_all.forEach(t=>{const d=t.masuk-t.keluar;run[t.kas]=(run[t.kas]||0)+d;tot+=d;_sal.set(t,F.kas?run[t.kas]:tot)})}
+ let rows=_all.filter(t=>(!F.kas||t.kas===F.kas)&&(!F.jenis||t.jenis===F.jenis)&&(!F.bln||t.tgl.startsWith(F.bln))&&(!F.plt||t.plt===F.plt)&&(!F.coa||t.coa===F.coa)&&(!F.q||(t.ket+coaN(t.coa)).toLowerCase().includes(F.q.toLowerCase())));
  const sIn=rows.reduce((s,t)=>s+t.masuk,0),sOut=rows.reduce((s,t)=>s+t.keluar,0);
  const jp={masuk:'<span class="pill p-in">Masuk</span>',keluar:'<span class="pill p-out">Keluar</span>',transfer:'<span class="pill p-tr">Transfer</span>'};
  return `<div class="card"><div class="filters">
@@ -145,8 +146,8 @@ VIEWS['arus-kas']=()=>{
    <div class="full row"><button class="btn pri" onclick="addTrx()">Simpan transaksi</button><span class="err" id="n-err"></span></div>
   </div></div>`:''}
   <div class="sum"><span>${rows.length} transaksi</span><span>Masuk <b class="in">${rp(sIn)}</b></span><span>Keluar <b class="out">${rp(sOut)}</b></span><span>Selisih <b>${rp(sIn-sOut)}</b></span></div>
-  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun</th><th>Keterangan</th><th>Pelatihan</th><th class="num">Masuk</th><th class="num">Keluar</th><th></th></tr></thead><tbody>
-  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td><td>${trxAct(t)}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
+  <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Kas</th><th>Jenis</th><th>Akun</th><th>Keterangan</th><th>Pelatihan</th><th class="num">Masuk</th><th class="num">Keluar</th><th class="num" title="${F.kas?'Saldo '+esc(kasN(F.kas))+' setelah transaksi ini':'Total saldo semua kas setelah transaksi ini'}">${F.kas?'Saldo':'Saldo semua kas'}</th><th></th></tr></thead><tbody>
+  ${rows.slice().reverse().map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.kas)}</td><td>${jp[t.jenis]}</td><td><span class="mono">${t.coa}</span> ${coaN(t.coa)}</td><td style="min-width:220px">${esc(t.ket)}</td><td class="mono">${t.plt||'–'}</td><td class="num in">${nn(t.masuk)}</td><td class="num out">${nn(t.keluar)}</td><td class="num"><b>${nn(_sal.get(t))}</b></td><td>${trxAct(t)}</td></tr>`).join('')||'<tr><td colspan="10" class="mut">Tidak ada transaksi untuk filter ini.</td></tr>'}
   </tbody></table></div>`;
 };
 function addTrx(){
@@ -2730,5 +2731,35 @@ printEl=function(el){if(!el)return;let pa=document.getElementById('print-area');
  const t0=document.title;document.title=printTitle(el)||t0;let fin=false;
  const done=()=>{if(fin)return;fin=true;document.body.classList.remove('printing');pa.innerHTML='';document.title=t0;window.removeEventListener('afterprint',done)};
  window.addEventListener('afterprint',done);setTimeout(()=>{window.print();setTimeout(()=>{if(!('onafterprint' in window))done()},500)},60);setTimeout(done,120000)};
+
+/* ---------- pilih akun: bisa diketik (cari) atau di-scroll ---------- */
+const CP_IDS=['n-coa','e-coa','d-coa','k-coa','rt-coa'];
+function coaPick(sel){if(!sel||sel.dataset.cp)return;sel.dataset.cp='1';
+ const w=document.createElement('div');w.className='cp';const inp=document.createElement('input');inp.type='text';inp.className='cp-in';inp.autocomplete='off';inp.id=sel.id+'-cari';inp.placeholder='Ketik kode atau nama akun…';inp.setAttribute('role','combobox');inp.setAttribute('aria-expanded','false');
+ const lst=document.createElement('div');lst.className='cp-list';lst.hidden=true;lst.setAttribute('role','listbox');
+ const lb=document.querySelector('label[for="'+sel.id+'"]');if(lb)lb.htmlFor=inp.id;
+ sel.parentNode.insertBefore(w,sel);w.append(inp,lst,sel);sel.style.display='none';
+ const cur=()=>{const o=sel.options[sel.selectedIndex];return o?o.text:''};inp.value=cur();
+ let hi=0,items=[];
+ const mark=()=>{lst.querySelectorAll('.cp-o').forEach((d,i)=>d.classList.toggle('hi',i===hi));const h=lst.querySelector('.cp-o.hi');if(h)h.scrollIntoView({block:'nearest'})};
+ const draw=q=>{const ws=String(q||'').toLowerCase().split(/\s+/).filter(Boolean);items=[...sel.options].filter(o=>{const t=o.text.toLowerCase();return ws.every(x=>t.includes(x))});
+  hi=ws.length?0:Math.max(0,items.findIndex(o=>o.value===sel.value));
+  lst.innerHTML=items.map((o,i)=>`<div class="cp-o${o.value===sel.value?' on':''}" data-i="${i}" role="option">${esc(o.text)}</div>`).join('')||'<div class="cp-none">Akun tidak ditemukan</div>';
+  lst.hidden=false;inp.setAttribute('aria-expanded','true');mark()};
+ const close=()=>{lst.hidden=true;inp.setAttribute('aria-expanded','false');inp.value=cur()};
+ const pick=i=>{const o=items[i];if(!o)return;sel.value=o.value;sel.dispatchEvent(new Event('change',{bubbles:true}));close()};
+ inp.addEventListener('focus',()=>{inp.select();draw('')});
+ inp.addEventListener('click',()=>{if(lst.hidden){inp.select();draw('')}});
+ inp.addEventListener('input',()=>draw(inp.value));
+ inp.addEventListener('keydown',e=>{
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(lst.hidden){draw('');return}hi=Math.max(0,Math.min(items.length-1,hi+(e.key==='ArrowDown'?1:-1)));mark()}
+  else if(e.key==='Enter'){if(!lst.hidden){e.preventDefault();pick(hi)}}
+  else if(e.key==='Escape'){if(!lst.hidden){e.stopPropagation();close()}}
+  else if(e.key==='Tab'){if(!lst.hidden&&inp.value!==cur()&&items.length)pick(hi);else close()}});
+ inp.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==inp)close()},150));
+ lst.addEventListener('mousedown',e=>{e.preventDefault();const d=e.target.closest('.cp-o');if(d)pick(+d.dataset.i)});
+ sel.addEventListener('change',()=>{if(document.activeElement!==inp)inp.value=cur()})}
+function coaPickAll(){CP_IDS.forEach(id=>coaPick($(id)))}
+{const _renderCP=render;render=function(...a){const r=_renderCP.apply(this,a);try{coaPickAll()}catch(e){console.error(e)}return r}}
 
 boot();

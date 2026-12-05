@@ -168,3 +168,7 @@ app/
 - Impor data dari Kledo: menunggu contoh berkas ekspor dari Kledo.
 - Pencadangan otomatis ke Google Drive.
 - Kolom koreksi fiskal untuk SPT Tahunan.
+
+### Arus Kas: kolom saldo & cari akun
+- Tabel Arus Kas punya kolom **Saldo** (saldo setelah tiap transaksi). Kalau filter Kas dipilih, yang tampil saldo kas itu; kalau "Semua kas", total saldo semua kas. Saldo dihitung dari semua transaksi kas tersebut, jadi tetap benar walau difilter bulan/akun/kata kunci.
+- Pilihan **Akun (COA)** di form catat/ubah transaksi, pengajuan dana, kuitansi, dan tagihan rutin bisa diketik untuk mencari (kode atau nama, mis. "admin bank") atau di-scroll. Panah atas/bawah + Enter untuk memilih.
