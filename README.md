@@ -183,3 +183,4 @@ app/
 - Centang peserta (atau centang di judul kolom untuk semua) → **Hapus N peserta** untuk menghapus massal yang salah input. Peserta yang sudah batal/refund, punya komisi, atau pembayarannya di periode yang ditutup tidak ikut terhapus.
 - Daftar invoice: tombol **Lihat / cetak** menampilkan invoice yang sudah ada di panel pratinjau, lalu **Cetak / PDF**. Tidak perlu mengisi form lagi.
 - Invoice korporat yang terlanjur ditandai lunas: tombol **Batalkan pelunasan** menghapus uang masuk dan kuitansinya, lalu invoice kembali Belum Lunas.
+- Kalau ada uang masuk "Pelunasan INV/…" di Arus Kas tetapi invoicenya sudah tidak lunas (mis. pelunasan dibatalkan di versi lama), transaksi itu tidak lagi terkunci "otomatis": klik **Ubah** → **Hapus transaksi**, kuitansinya ikut terhapus.

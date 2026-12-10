@@ -2841,4 +2841,25 @@ function invUnpay(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal
  audit('Membatalkan pelunasan '+i.no+' '+rp(n)+(kw?' (kuitansi '+kw+' dihapus)':'')+(tj<0?' — transaksi kas tidak ditemukan, cek Arus Kas':''));
  toast('Pelunasan '+i.no+' dibatalkan.'+(tj<0?' Transaksi kasnya tidak ditemukan, cek Arus Kas.':''));render()}
 
+/* ---------- pelunasan invoice yang invoicenya sudah tidak lunas: boleh diubah/dihapus di Arus Kas ---------- */
+const invOfTrx=t=>{const m=/^Pelunasan (\S+),/.exec((t&&t.ket)||'');return m?m[1]:''};
+function trxOrphan(t){const no=invOfTrx(t);if(!no||+t.keluar)return false;const i=INV.find(x=>x.no===no);return !i||i.status!=='Lunas'}
+const _trxAutoO=trxAuto;
+trxAuto=function(t){const a=_trxAutoO(t);return a&&trxOrphan(t)?'':a};
+const _trxDelO=trxDel;
+trxDel=function(){const t=TRX.find(x=>x.id===trxEd),no=t&&trxOrphan(t)?invOfTrx(t):'';const n0=TRX.length;_trxDelO();
+ if(no&&TRX.length<n0){const kj=KW.findIndex(k=>k.inv===no||(k.untuk||'').includes('('+no+')'));if(kj>=0){const kw=KW[kj].no;KW.splice(kj,1);audit('Menghapus kuitansi '+kw+' karena pelunasan '+no+' dihapus');render()}}};
+const _trxEdPanelO=trxEdPanel;
+trxEdPanel=function(){const h=_trxEdPanelO(),t=TRX.find(x=>x.id===trxEd);if(!h||!t||!trxOrphan(t))return h;const no=invOfTrx(t);
+ return h.replace('<div class="form">',`<div class="note" style="margin-bottom:10px">Ini uang masuk pelunasan <b class="mono">${esc(no)}</b>, tetapi invoicenya sekarang <b>belum lunas</b>. Kalau pelunasan ini salah pencet, klik <b>Hapus transaksi</b>; kuitansinya ikut terhapus.</div><div class="form">`)};
+/* batalkan pelunasan: pencarian transaksi kas lebih longgar */
+invUnpay=function(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal(i);
+ if(!confirm('Batalkan pelunasan '+i.no+' ('+i.klien+')?\n\nUang masuk pelunasan dan kuitansinya dihapus, invoice kembali Belum Lunas.'))return;
+ const c=TRX.filter(t=>invOfTrx(t)===i.no&&+t.masuk>0),t=c.find(t=>+t.masuk===n&&(!i.kasLunas||t.kas===i.kasLunas)&&(!i.tglLunas||t.tgl===i.tglLunas))||c.find(t=>+t.masuk===n)||c[0];
+ let tn=0;if(t){tn=+t.masuk;TRX.splice(TRX.indexOf(t),1)}
+ const kj=KW.findIndex(k=>k.inv===i.no||(k.untuk||'').includes('('+i.no+')'));let kw='';if(kj>=0){kw=KW[kj].no;KW.splice(kj,1)}
+ i.status='Belum Lunas';delete i.tglLunas;delete i.kasLunas;
+ audit('Membatalkan pelunasan '+i.no+(t?' '+rp(tn)+' dihapus dari '+kasN(t.kas):' (transaksi kas tidak ditemukan)')+(kw?', kuitansi '+kw+' dihapus':''));
+ toast('Pelunasan '+i.no+' dibatalkan.'+(t?' '+rp(tn)+' dihapus dari arus kas.':' Transaksi kasnya tidak ditemukan, cek Arus Kas.'));render()};
+
 boot();
