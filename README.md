@@ -177,3 +177,9 @@ app/
 - Form **+ Catat transaksi** di Arus Kas bisa berisi beberapa baris akun sekaligus (mis. biaya + admin bank). Isi Tanggal, Kas, Jenis, Keterangan, lalu tiap baris: Akun, Deskripsi (opsional), Pelatihan (opsional), Nominal. Klik **+ Tambah baris** untuk baris baru.
 - Tiap baris disimpan sebagai transaksi kas sendiri (jurnal tetap per akun), ditandai satu grup.
 - **Lampiran bukti bayar**: bisa pilih atau tarik & lepas beberapa file (PDF/JPG/PNG). Lampiran tampil di kolom Keterangan dan bisa dibuka dengan klik. Lampiran juga bisa ditambah/dilepas lewat tombol **Ubah** pada transaksi lama.
+
+### Peserta: nomor urut & pilih banyak · Invoice: lihat/cetak & batalkan pelunasan
+- Tabel peserta diurutkan sesuai urutan daftar, kolom **No** berurutan 1, 2, 3, … (nomor di invoice tetap seperti semula; arahkan kursor ke nomor untuk melihatnya).
+- Centang peserta (atau centang di judul kolom untuk semua) → **Hapus N peserta** untuk menghapus massal yang salah input. Peserta yang sudah batal/refund, punya komisi, atau pembayarannya di periode yang ditutup tidak ikut terhapus.
+- Daftar invoice: tombol **Lihat / cetak** menampilkan invoice yang sudah ada di panel pratinjau, lalu **Cetak / PDF**. Tidak perlu mengisi form lagi.
+- Invoice korporat yang terlanjur ditandai lunas: tombol **Batalkan pelunasan** menghapus uang masuk dan kuitansinya, lalu invoice kembali Belum Lunas.

@@ -342,7 +342,7 @@ VIEWS.invoice=()=>{const canMake=ROLES[ROLE].cair;
  ${(()=>{const A=allInv(),L=A.filter(i=>!invF||i.src===invF);return `<div class="card"><h2><span>Daftar invoice <select aria-label="Sumber invoice" onchange="invF=this.value;render()" style="font-size:12.5px">${opt('','Semua invoice',invF)+opt('Korporat','Klien korporat',invF)+opt('Peserta','Per peserta (otomatis)',invF)}</select></span><small>${L.length} invoice · sisa piutang ${rp(L.filter(i=>i.status!=='Lunas').reduce((s,i)=>s+invTotal(i)-(i.paid||0),0))}</small></h2>
  <div class="tbl-wrap" style="max-height:520px;overflow-y:auto"><table class="tbl"><thead><tr><th>Nomor</th><th>Tanggal</th><th>Klien / peserta</th><th>Pelatihan</th><th class="num">Total</th><th class="num">Dibayar</th><th>Jatuh tempo</th><th>Status</th><th></th></tr></thead><tbody>
  ${L.map(i=>`<tr><td class="mono">${i.no}</td><td class="num">${tg(i.tgl)}</td><td>${esc(i.klien)}</td><td class="mono">${i.plt}</td><td class="num">${nn(invTotal(i))}</td><td class="num">${i.src==='Peserta'?nn(i.paid):i.status==='Lunas'?nn(invTotal(i)):'–'}</td><td class="num">${tg(i.jt)}</td><td><span class="pill ${i.status==='Lunas'?'p-in':i.status==='Sebagian'?'p-tr':'p-warn'}">${i.status}</span></td>
- <td>${i.src==='Peserta'?`<a class="btn sm" style="text-decoration:none" href="#peserta" onclick="selBatch='${i.plt}';selPes='${i.pes}';docTab='inv'">Buka peserta</a>`:i.status!=='Lunas'&&can('kuitansi')?`<div class="row"><select id="lk-${i._ix}" aria-label="Kas penerima">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select><button class="btn sm pri" onclick="lunasi(${i._ix})">Catat pelunasan</button></div>`:''}</td></tr>`).join('')}
+ <td>${i.src==='Peserta'?`<a class="btn sm" style="text-decoration:none" href="#peserta" onclick="selBatch='${i.plt}';selPes='${i.pes}';docTab='inv'">Buka peserta</a>`:i.status!=='Lunas'&&can('kuitansi')?`<div class="row"><select id="lk-${i._ix}" aria-label="Kas penerima">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select><button class="btn sm pri" onclick="lunasi(${i._ix})">Catat pelunasan</button></div>`:i.src==='Korporat'&&invUnpaidOk(INV[i._ix])?`<button class="btn sm danger" onclick="invUnpay(${i._ix})">Batalkan pelunasan</button>`:''}</td></tr>`).join('')}
  </tbody></table></div>
  <p class="note" style="margin:12px 0 0">Invoice peserta dibuat otomatis saat peserta didaftarkan atau diimpor. Untuk invoice korporat, saat pelunasan dicatat sistem otomatis menambah uang masuk ke kas, mengakui pendapatan, dan membuat kuitansi bernomor.</p></div>`})()}`};
 let invF='';
@@ -1189,7 +1189,7 @@ const payCell=b=>b?`<div style="white-space:nowrap">${tg(b.tgl)} · <b class="nu
 const batchOpts=()=>PLT.filter(p=>p.status!=='Selesai'||PES.some(x=>x.plt===p.kode)).map(p=>opt(p.kode,p.kode+' · '+p.nama+' ('+p.status+')',selBatch)).join('');
 const tags=(q,p)=>`${q.pph23?'<span class="pill p-tr">PPh 23</span> ':''}${q.dpInv?'<span class="pill p-mut">Inv DP '+jt(q.dpInv)+'</span> ':''}${q.harga!==p.harga?'<span class="pill p-acc">harga khusus</span>':''}`;
 
-VIEWS.peserta=()=>{const r=ROLES[ROLE],p=PLT.find(q=>q.kode===selBatch),L=PES.filter(x=>x.plt===selBatch&&!x.batal),LB=PES.filter(x=>x.plt===selBatch&&x.batal);
+VIEWS.peserta=()=>{const r=ROLES[ROLE],p=PLT.find(q=>q.kode===selBatch),L=PES.filter(x=>x.plt===selBatch&&!x.batal).sort((a,b)=>(+a.no||0)-(+b.no||0)||(a.daftar||'').localeCompare(b.daftar||'')),LB=PES.filter(x=>x.plt===selBatch&&x.batal);
  const tag=L.reduce((s,x)=>s+netTot(x),0),byr=L.reduce((s,x)=>s+paid(x),0),nInv=L.reduce((s,x)=>s+pesInvs(x).length,0);
  const x=L.concat(LB).find(q=>q.id===selPes)||L[0];if(x)selPes=x.id;
  const cnt=s=>L.filter(q=>pesSt(q)===s).length;
@@ -1206,9 +1206,9 @@ VIEWS.peserta=()=>{const r=ROLES[ROLE],p=PLT.find(q=>q.kode===selBatch),L=PES.fi
   <div class="card kpi"><span class="l">Sudah diterima</span><span class="v in">${rp(byr)}</span><span class="d">${pct(byr,tag)} dari tagihan</span></div>
   <div class="card kpi"><span class="l">Sisa tagihan</span><span class="v ${tag-byr>0?'out':''}">${rp(tag-byr)}</span><span class="d">${L.filter(q=>q.pph23).length} peserta dipotong PPh 23</span></div>
  </div>
- ${L.length?`<div class="tbl-wrap"><table class="tbl"><thead><tr><th class="num">No</th><th>Peserta</th><th class="num">Tagihan</th><th>DP</th><th>Pelunasan</th><th class="num">Sisa</th><th>Status</th><th>Invoice</th></tr></thead><tbody>
- ${L.map(q=>{const dp=q.bayar.find(b=>b.jenis==='DP'),pl=q.bayar.find(b=>b.jenis!=='DP'),st=pesSt(q),n=netTot(q),s=n-paid(q);
-  return `<tr class="click ${q.id===selPes?'sel':''}" onclick="selPes='${q.id}';docTab='i0';setOpen=false;render()"><td class="num">${q.no}</td><td style="min-width:190px"><b>${esc(q.nama)}</b><div class="mut" style="font-size:12px">${esc(q.inst)}</div><div style="margin-top:3px">${tags(q,p)}<span class="mut" style="font-size:11.5px">via ${esc(srcN(q.src))}</span></div></td>
+ ${L.length?`${r.cair?pesBulkBar(L):''}<div class="tbl-wrap"><table class="tbl"><thead><tr>${r.cair?`<th style="width:30px"><input type="checkbox" aria-label="Pilih semua peserta" ${L.length&&L.every(q=>pesChk.has(q.id))?'checked':''} onclick="event.stopPropagation();pesChkAll(this.checked)"></th>`:''}<th class="num">No</th><th>Peserta</th><th class="num">Tagihan</th><th>DP</th><th>Pelunasan</th><th class="num">Sisa</th><th>Status</th><th>Invoice</th></tr></thead><tbody>
+ ${L.map((q,qi)=>{const dp=q.bayar.find(b=>b.jenis==='DP'),pl=q.bayar.find(b=>b.jenis!=='DP'),st=pesSt(q),n=netTot(q),s=n-paid(q);
+  return `<tr class="click ${q.id===selPes?'sel':''}" onclick="selPes='${q.id}';docTab='i0';setOpen=false;render()">${r.cair?`<td onclick="event.stopPropagation()"><input type="checkbox" aria-label="Pilih ${esc(q.nama)}" ${pesChk.has(q.id)?'checked':''} onclick="event.stopPropagation();pesChkTog('${q.id}',this.checked)"></td>`:''}<td class="num" title="Nomor invoice: ${pad3(q.no)}">${qi+1}</td><td style="min-width:190px"><b>${esc(q.nama)}</b><div class="mut" style="font-size:12px">${esc(q.inst)}</div><div style="margin-top:3px">${tags(q,p)}<span class="mut" style="font-size:11.5px">via ${esc(srcN(q.src))}</span></div></td>
   <td class="num">${nn(n)}${n!==q.harga?`<div class="mut" style="font-size:11.5px">harga ${nn(q.harga)}</div>`:''}</td><td>${payCell(dp)}</td><td>${payCell(pl)}</td><td class="num ${s>0?'out':''}">${nn(s)}</td><td><span class="pill ${stP[st]}">${st==='DP'?'Sebagian':st}</span></td>
   <td style="white-space:nowrap;font-size:12px" class="mono">${pesInvs(q).map(v=>v.no).join('<br>')}</td></tr>`}).join('')}
  </tbody></table></div>
@@ -2806,5 +2806,39 @@ async function trxAttach(fs){const t=TRX.find(x=>x.id===trxEd);if(!t)return;let 
  if(n){audit('Melampirkan '+n+' bukti ke transaksi kas '+tg(t.tgl)+': '+t.ket);toast(n+' lampiran ditambahkan.');render()}}
 function trxUnattach(i){const t=TRX.find(x=>x.id===trxEd);if(!t||!t.bukti)return;const f=t.bukti[i];if(!f||!confirm('Lepas lampiran '+f.nama+' dari transaksi ini?'))return;
  t.bukti=t.bukti.filter((_,j)=>j!==i);if(!t.bukti.length)delete t.bukti;audit('Melepas lampiran '+f.nama+' dari transaksi kas '+tg(t.tgl));render()}
+
+/* ---------- peserta: pilih banyak (centang) + hapus massal ---------- */
+const pesChk=new Set();
+function pesChkTog(id,on){on?pesChk.add(id):pesChk.delete(id);render()}
+function pesChkAll(on){PES.filter(x=>x.plt===selBatch&&!x.batal).forEach(x=>on?pesChk.add(x.id):pesChk.delete(x.id));render()}
+function pesBulkBar(L){const sel=L.filter(q=>pesChk.has(q.id));if(!sel.length)return'';const ok=sel.filter(pesDelOk);
+ return `<div class="note row" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap"><span><b>${sel.length} peserta dipilih</b>${ok.length<sel.length?` · <span class="mut">${sel.length-ok.length} tidak bisa dihapus (sudah batal/refund, punya komisi, atau pembayarannya di periode yang ditutup)</span>`:''}</span>
+  <span class="row"><button class="btn sm danger" ${ok.length?'':'disabled'} onclick="pesBulkDel()">Hapus ${ok.length} peserta</button><button class="btn sm" onclick="pesChk.clear();render()">Batal pilih</button></span></div>`}
+function pesBulkDel(){const L=PES.filter(x=>x.plt===selBatch&&!x.batal&&pesChk.has(x.id)),ok=L.filter(pesDelOk);if(!ok.length)return;
+ const byKas={};ok.forEach(x=>x.bayar.forEach(b=>{byKas[b.kas]=(byKas[b.kas]||0)+b.n}));const ks=Object.entries(byKas).map(([k,n])=>rp(n)+' dari '+kasN(k).replace(/&amp;/g,'&')).join(', ');
+ if(!confirm('Hapus '+ok.length+' peserta dari '+selBatch+'?\n\n'+ok.map(x=>'• '+x.nama).join('\n')+'\n\nPakai ini hanya untuk salah input. Untuk pembatalan peserta, pakai "Batalkan / refund" di masing-masing peserta.'+(ks?'\n\nPembayaran yang tercatat ikut terhapus, jadi saldo kas berkurang: '+ks+'.':'')))return;
+ ok.forEach(x=>{PES.splice(PES.indexOf(x),1);pesChk.delete(x.id);audit('Menghapus peserta '+x.nama+' ('+x.plt+') lewat hapus massal')});
+ if(ok.some(x=>x.id===selPes))selPes=null;toast(ok.length+' peserta dihapus.'+(ks?' Saldo kas berkurang '+ks+'.':''));render()}
+
+/* ---------- invoice: lihat & cetak invoice yang sudah ada, batalkan pelunasan ---------- */
+let invSel='';
+const _invPreviewS=invPreview;
+invPreview=function(){const e=$('i-prev');if(!e)return;if(!invSel)return _invPreviewS();const i=allInv().find(v=>v.no===invSel);if(!i){invSel='';return _invPreviewS()}
+ const d={...i};if(i.src==='Korporat'&&i.status==='Lunas')d.paid=invTotal(i);e.innerHTML=invDoc(d,i.no);if(typeof addPrintButtons==='function')addPrintButtons()};
+function invShow(no){invSel=no;render();const el=$('i-prev');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}
+const _invView=VIEWS.invoice;
+VIEWS.invoice=()=>{let h=_invView();
+ const bar=invSel?`<div class="note row" style="justify-content:space-between;margin-bottom:10px"><span>Menampilkan invoice <b class="mono">${esc(invSel)}</b>. Klik <b>Cetak / PDF</b> di atas dokumen untuk mencetak.</span><button class="btn sm" onclick="invSel='';render()">Kembali ke invoice baru</button></div>`:'';
+ h=h.replace('<div class="doc" id="i-prev"></div>',`<div>${bar}<div class="doc" id="i-prev"></div></div>`);
+ h=h.replace(/<tr><td class="mono">(INV[^<]*)<\/td>/g,(m,no)=>`<tr${no===invSel?' class="sel"':''}><td class="mono">${no}<div><button class="btn sm" style="margin-top:4px;font-family:var(--f-ui)" onclick="invShow('${no.replace(/'/g,"\\'")}')">Lihat / cetak</button></div></td>`);
+ return h};
+function invUnpaidOk(i){return ROLES[ROLE].cair&&i&&i.status==='Lunas'&&!lockErr(i.tglLunas||today)}
+function invUnpay(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal(i);
+ if(!confirm('Batalkan pelunasan '+i.no+' ('+i.klien+')?\n\nUang masuk '+rp(n)+(i.kasLunas?' di '+kasN(i.kasLunas).replace(/&amp;/g,'&'):'')+' dan kuitansinya dihapus, invoice kembali Belum Lunas.'))return;
+ const tj=TRX.findIndex(t=>(t.ket||'').startsWith('Pelunasan '+i.no+',')&&+t.masuk===n&&(!i.kasLunas||t.kas===i.kasLunas)&&(!i.tglLunas||t.tgl===i.tglLunas));
+ if(tj>=0)TRX.splice(tj,1);const kj=KW.findIndex(k=>k.inv===i.no||(k.untuk||'').includes('('+i.no+')'));let kw='';if(kj>=0){kw=KW[kj].no;KW.splice(kj,1)}
+ i.status='Belum Lunas';delete i.tglLunas;delete i.kasLunas;
+ audit('Membatalkan pelunasan '+i.no+' '+rp(n)+(kw?' (kuitansi '+kw+' dihapus)':'')+(tj<0?' — transaksi kas tidak ditemukan, cek Arus Kas':''));
+ toast('Pelunasan '+i.no+' dibatalkan.'+(tj<0?' Transaksi kasnya tidak ditemukan, cek Arus Kas.':''));render()}
 
 boot();
