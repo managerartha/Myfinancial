@@ -133,6 +133,9 @@ function check_pd(?array $old, ?array $new, array $u, array $f): void {
     }
     $so = $old['status'] ?? ''; $sn = $new['status'] ?? '';
     if ($so !== $sn) {
+        // pengajuan yang sudah disetujui boleh diubah lagi (kembali ke Diajukan, perlu disetujui ulang)
+        if ($so === 'Disetujui' && $sn === 'Diajukan' && ($f['cair'] || $f['dir'])
+            && empty($new['komisi']) && empty($new['refund']) && empty($new['fm'])) return;
         $ok = ($so === 'Diajukan' && in_array($sn, ['Disetujui', 'Ditolak'], true) && $f['dir'])
            || ($so === 'Disetujui' && $sn === 'Dicairkan' && $f['cair']);
         if (!$ok) {

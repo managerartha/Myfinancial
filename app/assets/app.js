@@ -415,13 +415,14 @@ VIEWS.pengajuan=()=>{const r=ROLES[ROLE];const list=PD.filter(p=>!pdF||p.status=
  </div>
  <div class="flow" style="margin-top:14px"><span>Diajukan pemohon</span><i>→</i><span>Disetujui Direktur</span><i>→</i><span>Dicairkan Admin Keuangan</span><i>→</i><span>Otomatis masuk Arus Kas</span></div></div>
  <div class="card"><h2>Daftar pengajuan <select aria-label="Filter status" onchange="pdF=this.value;render()" style="font-size:12.5px">${opt('','Semua status',pdF)+['Diajukan','Disetujui','Dicairkan','Ditolak'].map(s=>opt(s,s,pdF)).join('')}</select></h2>
- ${list.map(p=>{const i=PD.indexOf(p);return `<div class="pd"><div class="t"><span><span class="mono mut">${p.no}</span> <b>${esc(p.judul)}</b></span><b class="num">${rp(p.n)}</b></div>
+ ${list.map(p=>{const i=PD.indexOf(p);return pdEd===p.no&&pdEdOk(p)?pdEdForm(p):`<div class="pd"><div class="t"><span><span class="mono mut">${p.no}</span> <b>${esc(p.judul)}</b></span><b class="num">${rp(p.n)}</b></div>
   <div class="mut" style="font-size:12.5px">${esc(p.oleh)} · ${tg(p.tgl)} · dari ${kasN(p.kas)} · ${p.plt?p.plt:'operasional'} · butuh ${tg(p.butuh)}</div>
   <div style="font-size:12.5px">${esc(p.rinci)}</div>
   <div class="row" style="justify-content:space-between">${steps(p.status)}<div class="row">
    ${p.status==='Diajukan'&&r.approve?`<button class="btn sm pri" onclick="pdSet(${i},'Disetujui')">Setujui</button><button class="btn sm danger" onclick="pdSet(${i},'Ditolak')">Tolak</button>`:''}
    ${p.status==='Disetujui'&&r.cair?`<button class="btn sm pri" onclick="pdCair(${i})">Cairkan dana</button>`:''}
    ${p.status==='Diajukan'&&!r.approve?'<span class="pill p-warn">Menunggu persetujuan</span>':''}
+   ${pdEdOk(p)?`<button class="btn sm" onclick="pdEd='${p.no}';render()">Ubah</button>`:''}
   </div></div></div>`}).join('')||'<p class="mut">Tidak ada pengajuan dengan status ini.</p>'}
  </div></div>
  <p class="note">Coba ganti peran di kanan atas: hanya Direktur yang bisa menyetujui, Admin Keuangan mencairkan dana, General Manager bisa mengajukan dan memantau.</p>`};
@@ -2876,5 +2877,28 @@ function ptgDel(k,id){
  const i=INV[id];if(!i||i.status==='Lunas')return;const n=invTotal(i);
  if(!confirm('Hapus invoice '+i.no+' ('+i.klien+') senilai '+rp(n)+'?\n\n'+(i.awal?'Ini tagihan dari sistem lama (saldo awal). Menghapusnya berarti piutang ini dianggap tidak ada / tidak ditagih lagi, dan saldo awal piutang berkurang.':'Tagihan ini hilang dari daftar piutang dan tidak dihitung sebagai pendapatan.')+'\n\nPakai hanya kalau klien tidak jadi ikut atau invoice salah dibuat.'))return;
  INV.splice(id,1);audit('Menghapus invoice '+i.no+' '+i.klien+' '+rp(n)+(i.awal?' (piutang saldo awal)':''));toast('Invoice '+i.no+' dihapus.');render()}
+
+/* ---------- pengajuan dana: ubah (selama belum dicairkan) ---------- */
+let pdEd='';
+function pdEdOk(p){const r=ROLES[ROLE],me=meUser();if(!p||!['Diajukan','Disetujui'].includes(p.status)||p.komisi||p.refund||p.fm)return false;
+ if(p.status==='Disetujui')return !!(r.cair||r.approve);return !!(r.cair||r.approve||(me&&String(p.oleh||'').startsWith(me.nama+' (')))}
+function pdEdForm(p){const cs=COA.filter(c=>(/^[568]/.test(c[0])&&coaActive(c))||c[0]===p.coa);
+ return `<div class="pd" style="border:1px solid var(--accent);border-radius:8px;padding:12px"><div class="t"><span><span class="mono mut">${p.no}</span> <b>Ubah pengajuan</b></span>${p.status==='Disetujui'?'<span class="pill p-warn">Sudah disetujui: setelah diubah perlu disetujui ulang</span>':''}</div>
+  <div class="form" style="margin-top:8px">
+  <div class="field full"><label for="pe-judul">Keperluan</label><input id="pe-judul" value="${esc(p.judul)}"></div>
+  <div class="field full"><label for="pe-plt">Untuk pelatihan</label><select id="pe-plt">${pltOpts(p.plt||'','Operasional kantor (bukan pelatihan)')}</select></div>
+  <div class="field"><label for="pe-coa">Pos biaya</label><select id="pe-coa" class="cp-sel">${cs.map(c=>opt(c[0],c[0]+' '+c[1],p.coa)).join('')}</select></div>
+  <div class="field"><label for="pe-kas">Dicairkan dari kas</label><select id="pe-kas">${kasOpts(p.kas)}</select></div>
+  <div class="field"><label for="pe-n">Nominal (Rp)</label><input id="pe-n" inputmode="numeric" value="${+p.n||''}"></div>
+  <div class="field"><label for="pe-butuh">Dibutuhkan tanggal</label><input id="pe-butuh" type="date" value="${p.butuh||''}"></div>
+  <div class="field full"><label for="pe-rinci">Rincian</label><textarea id="pe-rinci" rows="3">${esc(p.rinci==='–'?'':p.rinci||'')}</textarea></div>
+  <div class="full row"><button class="btn pri" onclick="pdEdSave('${p.no}')">Simpan perubahan</button><button class="btn" onclick="pdEd='';render()">Batal</button><span class="err" id="pe-err"></span></div></div></div>`}
+function pdEdSave(no){const p=PD.find(x=>x.no===no),e=$('pe-err');if(!pdEdOk(p))return;const n=readFileNum('pe-n'),j=$('pe-judul').value.trim();
+ if(!n||!j){e.textContent='Isi keperluan dan nominal.';return}
+ const old=rp(p.n),re=p.status==='Disetujui';
+ Object.assign(p,{judul:j,plt:$('pe-plt').value,coa:$('pe-coa').value,kas:$('pe-kas').value,n,butuh:$('pe-butuh').value,rinci:$('pe-rinci').value.trim()||'–'});
+ if(re){p.status='Diajukan';delete p.setujuBy;delete p.setujuTgl}
+ audit('Mengubah pengajuan '+p.no+(old!==rp(n)?' ('+old+' → '+rp(n)+')':'')+(re?', kembali menunggu persetujuan Direktur':''));
+ pdEd='';toast('Pengajuan '+p.no+' diperbarui.'+(re?' Perlu disetujui ulang oleh Direktur.':''));render()}
 
 boot();

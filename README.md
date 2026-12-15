@@ -193,3 +193,9 @@ app/
 - **Peserta yang belum bayar**: peserta beserta invoicenya dihapus. Kalau sudah ada pembayaran, sistem mengarahkan ke **Batalkan / refund** di halaman peserta supaya kas tetap cocok.
 - **Invoice korporat yang belum lunas**: invoicenya dihapus. Untuk tagihan sistem lama (saldo awal), piutang saldo awal ikut berkurang. Tombol nonaktif kalau periode invoice sudah ditutup buku atau invoice punya komisi.
 - Kolom Pelatihan untuk tagihan sistem lama sekarang tertulis "Tagihan sistem lama" (sebelumnya "undefined").
+
+### Pengajuan dana: ubah
+- Tombol **Ubah** di Daftar pengajuan untuk pengajuan yang belum dicairkan: keperluan, pelatihan, pos biaya, kas, nominal, tanggal butuh, rincian.
+- Status **Diajukan**: bisa diubah oleh pemohon, Admin Keuangan, atau Direktur.
+- Status **Disetujui**: bisa diubah oleh Admin Keuangan atau Direktur; setelah disimpan status kembali **Diajukan** dan perlu disetujui ulang.
+- Pengajuan komisi, refund, dan fee marketing tidak bisa diubah di sini (nominalnya dihitung otomatis). Pengajuan yang sudah dicairkan tidak bisa diubah.
