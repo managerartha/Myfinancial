@@ -187,3 +187,9 @@ app/
 
 ### Perpindahan dana: ubah dari riwayat
 - Di **Perpindahan Dana → Riwayat**, tiap baris punya tombol **Ubah** (di bawah nominal). Bisa ganti tanggal, kas asal, kas tujuan, nominal, keterangan, atau hapus. Saldo kedua kas otomatis menyesuaikan. Periode yang sudah ditutup buku tidak bisa diubah.
+
+### Piutang: hapus tagihan
+- Tiap baris di **Piutang** punya tombol **Hapus** di samping **Buka**.
+- **Peserta yang belum bayar**: peserta beserta invoicenya dihapus. Kalau sudah ada pembayaran, sistem mengarahkan ke **Batalkan / refund** di halaman peserta supaya kas tetap cocok.
+- **Invoice korporat yang belum lunas**: invoicenya dihapus. Untuk tagihan sistem lama (saldo awal), piutang saldo awal ikut berkurang. Tombol nonaktif kalau periode invoice sudah ditutup buku atau invoice punya komisi.
+- Kolom Pelatihan untuk tagihan sistem lama sekarang tertulis "Tagihan sistem lama" (sebelumnya "undefined").

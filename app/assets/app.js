@@ -501,7 +501,7 @@ VIEWS.piutang=()=>{
  const pltList=[...new Set(all.map(r=>r.plt))];
  let body;
  if(pGrp==='tagihan')body=`<table class="tbl"><thead><tr><th>Nama di invoice</th><th>Instansi</th><th>Pelatihan</th><th>Invoice</th><th class="num">Tagihan</th><th class="num">Dibayar</th><th class="num">Sisa</th><th>Jatuh tempo</th><th></th></tr></thead><tbody>
-  ${L.sort((a,b)=>b.late-a.late).map(r=>`<tr><td><b>${esc(r.klien)}</b><div class="mut" style="font-size:12px">${r.src==='Peserta'?'Peserta':'Klien korporat'}</div></td><td>${esc(r.inst)}</td><td style="min-width:170px">${esc(r.pnama)}<div><span class="pill ${stPill[r.pst]}">${stLbl[r.pst]}</span></div></td><td class="mono" style="white-space:nowrap">${r.no}</td><td class="num">${nn(r.tot)}</td><td class="num">${nn(r.dib)}</td><td class="num out"><b>${nn(r.sisa)}</b></td><td style="white-space:nowrap">${tg(r.jt)}<div>${latePill(r.late)}</div></td><td>${bukaBtn(r)}</td></tr>`).join('')||'<tr><td colspan="9" class="mut">Tidak ada piutang untuk filter ini.</td></tr>'}
+  ${L.sort((a,b)=>b.late-a.late).map(r=>`<tr><td><b>${esc(r.klien)}</b><div class="mut" style="font-size:12px">${r.src==='Peserta'?'Peserta':'Klien korporat'}</div></td><td>${esc(r.inst)}</td><td style="min-width:170px">${r.pnama?esc(r.pnama):`<span class="mut">${r.awal?'Tagihan sistem lama':esc(r.desk||'–')}</span>`}${r.pst?`<div><span class="pill ${stPill[r.pst]}">${stLbl[r.pst]}</span></div>`:''}</td><td class="mono" style="white-space:nowrap">${r.no}</td><td class="num">${nn(r.tot)}</td><td class="num">${nn(r.dib)}</td><td class="num out"><b>${nn(r.sisa)}</b></td><td style="white-space:nowrap">${tg(r.jt)}<div>${latePill(r.late)}</div></td><td><div class="row" style="flex-wrap:nowrap">${bukaBtn(r)}${ptgDelBtn(r)}</div></td></tr>`).join('')||'<tr><td colspan="9" class="mut">Tidak ada piutang untuk filter ini.</td></tr>'}
   </tbody><tfoot><tr><td colspan="6">Total ${L.length} tagihan</td><td class="num">${nn(sum(L))}</td><td colspan="2"></td></tr></tfoot></table>`;
  else if(pGrp==='perusahaan'){const g={};L.forEach(r=>{const k=r.inst==='Perorangan'?r.klien+' (perorangan)':r.inst;(g[k]=g[k]||[]).push(r)});
   body=`<table class="tbl"><thead><tr><th>Perusahaan / pembayar</th><th>Peserta / invoice</th><th>Pelatihan</th><th class="num">Sisa piutang</th><th>Paling telat</th></tr></thead><tbody>
@@ -2864,5 +2864,17 @@ invUnpay=function(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal
 
 /* ---------- perpindahan dana: ubah/hapus langsung dari riwayat ---------- */
 {const _trV=VIEWS.transfer;VIEWS.transfer=()=>{const h=_trV();return ROLES[ROLE].cair&&trfEd&&TRF.some(x=>x.id===trfEd)?trfEdPanel()+h:h}}
+
+/* ---------- piutang: hapus tagihan (klien/peserta tidak jadi ikut) ---------- */
+function ptgDelBtn(r){if(!ROLES[ROLE].cair)return'';
+ if(r.src==='Peserta'){const x=PES.find(q=>q.id===r.pes);if(!x)return'';return `<button class="btn sm danger" onclick="ptgDel('P','${x.id}')" title="${pesDelOk(x)?'Hapus peserta beserta tagihannya':'Sudah ada pembayaran: batalkan / refund di halaman peserta'}">Hapus</button>`}
+ const i=INV[r._ix];if(!i||i.status==='Lunas')return'';const why=lockErr(i.tgl||today)?'Periode invoice ini sudah ditutup buku':KOM.some(q=>q.ref===i.no)?'Invoice ini punya komisi tercatat':'';return why?`<button class="btn sm" disabled title="${why}">Hapus</button>`:`<button class="btn sm danger" onclick="ptgDel('I',${r._ix})">Hapus</button>`}
+function ptgDel(k,id){
+ if(k==='P'){const x=PES.find(q=>q.id===id);if(!x)return;
+  if(!pesDelOk(x)){if(paid(x)>0||x.bayar.length){if(confirm(x.nama+' sudah membayar '+rp(paid(x))+'.\n\nKarena ada uang yang sudah masuk, peserta ini tidak dihapus tetapi dibatalkan (refund atau hangus) supaya kas tetap cocok.\n\nBuka halaman peserta sekarang?')){selBatch=x.plt;selPes=x.id;lcOpen='batal';setOpen=false;location.hash='peserta'}}else toast('Peserta ini tidak bisa dihapus (punya komisi, sudah dibatalkan, atau periodenya sudah ditutup).');return}
+  pesDel(x.id);return}
+ const i=INV[id];if(!i||i.status==='Lunas')return;const n=invTotal(i);
+ if(!confirm('Hapus invoice '+i.no+' ('+i.klien+') senilai '+rp(n)+'?\n\n'+(i.awal?'Ini tagihan dari sistem lama (saldo awal). Menghapusnya berarti piutang ini dianggap tidak ada / tidak ditagih lagi, dan saldo awal piutang berkurang.':'Tagihan ini hilang dari daftar piutang dan tidak dihitung sebagai pendapatan.')+'\n\nPakai hanya kalau klien tidak jadi ikut atau invoice salah dibuat.'))return;
+ INV.splice(id,1);audit('Menghapus invoice '+i.no+' '+i.klien+' '+rp(n)+(i.awal?' (piutang saldo awal)':''));toast('Invoice '+i.no+' dihapus.');render()}
 
 boot();
