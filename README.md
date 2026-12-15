@@ -184,3 +184,6 @@ app/
 - Daftar invoice: tombol **Lihat / cetak** menampilkan invoice yang sudah ada di panel pratinjau, lalu **Cetak / PDF**. Tidak perlu mengisi form lagi.
 - Invoice korporat yang terlanjur ditandai lunas: tombol **Batalkan pelunasan** menghapus uang masuk dan kuitansinya, lalu invoice kembali Belum Lunas.
 - Kalau ada uang masuk "Pelunasan INV/…" di Arus Kas tetapi invoicenya sudah tidak lunas (mis. pelunasan dibatalkan di versi lama), transaksi itu tidak lagi terkunci "otomatis": klik **Ubah** → **Hapus transaksi**, kuitansinya ikut terhapus.
+
+### Perpindahan dana: ubah dari riwayat
+- Di **Perpindahan Dana → Riwayat**, tiap baris punya tombol **Ubah** (di bawah nominal). Bisa ganti tanggal, kas asal, kas tujuan, nominal, keterangan, atau hapus. Saldo kedua kas otomatis menyesuaikan. Periode yang sudah ditutup buku tidak bisa diubah.

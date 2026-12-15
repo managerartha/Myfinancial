@@ -163,7 +163,7 @@ VIEWS.transfer=()=>`<div class="split">
  </div></div>
  <div class="card"><h2>Riwayat perpindahan dana <small>${TRF.length} transaksi</small></h2>
   <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Tanggal</th><th>Dari</th><th>Ke</th><th>Keterangan</th><th class="num">Nominal</th></tr></thead><tbody>
-  ${TRF.slice().sort((a,b)=>a.tgl<b.tgl?1:-1).map(t=>`<tr><td class="num">${tg(t.tgl)}</td><td>${kasN(t.dari)}</td><td>${kasN(t.ke)}</td><td>${esc(t.ket)}</td><td class="num">${nn(t.n)}</td></tr>`).join('')}
+  ${TRF.slice().sort((a,b)=>a.tgl<b.tgl?1:-1).map(t=>`<tr${t.id===trfEd?' class="sel"':''}><td class="num">${tg(t.tgl)}</td><td>${kasN(t.dari)}</td><td>${kasN(t.ke)}</td><td>${esc(t.ket)}</td><td class="num">${nn(t.n)}${ROLES[ROLE].cair&&!lockErr(t.tgl)?`<div><button class="btn sm" style="margin-top:4px" onclick="trfEd='${t.id}';trxEd=null;render();window.scrollTo(0,0)">Ubah</button></div>`:''}</td></tr>`).join('')}
   </tbody></table></div></div></div>
  <div class="note">Setiap perpindahan dana dicatat sebagai dua baris di Arus Kas (keluar di kas asal, masuk di kas tujuan) dan tidak dihitung sebagai pendapatan atau biaya.</div>`;
 function trfHint(){if(!$('t-dari'))return;const d=$('t-dari').value,k=$('t-ke').value,n=parseInt(($('t-n').value||'').replace(/\D/g,''))||0;
@@ -2861,5 +2861,8 @@ invUnpay=function(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal
  i.status='Belum Lunas';delete i.tglLunas;delete i.kasLunas;
  audit('Membatalkan pelunasan '+i.no+(t?' '+rp(tn)+' dihapus dari '+kasN(t.kas):' (transaksi kas tidak ditemukan)')+(kw?', kuitansi '+kw+' dihapus':''));
  toast('Pelunasan '+i.no+' dibatalkan.'+(t?' '+rp(tn)+' dihapus dari arus kas.':' Transaksi kasnya tidak ditemukan, cek Arus Kas.'));render()};
+
+/* ---------- perpindahan dana: ubah/hapus langsung dari riwayat ---------- */
+{const _trV=VIEWS.transfer;VIEWS.transfer=()=>{const h=_trV();return ROLES[ROLE].cair&&trfEd&&TRF.some(x=>x.id===trfEd)?trfEdPanel()+h:h}}
 
 boot();
