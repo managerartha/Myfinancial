@@ -123,6 +123,12 @@ function check_op(string $c, ?array $old, ?array $new, array $u, string $lock): 
 
 function check_pd(?array $old, ?array $new, array $u, array $f): void {
     if ($new === null) { // hapus
+        if (($old['status'] ?? '') === 'Dicairkan') {
+            // batalkan pencairan yang salah (transaksi kasnya ikut dihapus di klien); bukan komisi/refund/fee marketing
+            if (!$f['cair'] && !$f['dir']) deny('Hanya Admin Keuangan atau Direktur yang bisa membatalkan pencairan.');
+            if (!empty($old['komisi']) || !empty($old['refund']) || !empty($old['fm'])) deny('Pencairan komisi, refund, atau fee marketing tidak bisa dibatalkan dari sini.');
+            return;
+        }
         if (!in_array($old['status'] ?? '', ['Diajukan', 'Disetujui', 'Ditolak'], true)) deny('Pengajuan yang sudah dicairkan tidak bisa dihapus.');
         if (!$f['cair'] && !$f['dir']) deny('Kamu tidak bisa menghapus pengajuan ini.');
         return;

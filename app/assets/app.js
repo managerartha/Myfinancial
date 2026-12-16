@@ -423,7 +423,8 @@ VIEWS.pengajuan=()=>{const r=ROLES[ROLE];const list=PD.filter(p=>!pdF||p.status=
    ${p.status==='Disetujui'&&r.cair?`<button class="btn sm pri" onclick="pdCair(${i})">Cairkan dana</button>`:''}
    ${p.status==='Diajukan'&&!r.approve?'<span class="pill p-warn">Menunggu persetujuan</span>':''}
    ${pdEdOk(p)?`<button class="btn sm" onclick="pdEd='${p.no}';render()">Ubah</button>`:''}
-  </div></div></div>`}).join('')||'<p class="mut">Tidak ada pengajuan dengan status ini.</p>'}
+   ${pdUnOk(p)?`<button class="btn sm danger" onclick="pdUn='${pdUn===p.no?'':p.no}';render()">${pdUn===p.no?'Tutup':'Batalkan pencairan'}</button>`:''}
+  </div></div>${pdUn===p.no&&pdUnOk(p)?pdUnPanel(p):''}</div>`}).join('')||'<p class="mut">Tidak ada pengajuan dengan status ini.</p>'}
  </div></div>
  <p class="note">Coba ganti peran di kanan atas: hanya Direktur yang bisa menyetujui, Admin Keuangan mencairkan dana, General Manager bisa mengajukan dan memantau.</p>`};
 function savePd(){const n=parseInt(($('d-n').value||'').replace(/\D/g,''))||0,j=$('d-judul').value.trim();
@@ -2900,5 +2901,22 @@ function pdEdSave(no){const p=PD.find(x=>x.no===no),e=$('pe-err');if(!pdEdOk(p))
  if(re){p.status='Diajukan';delete p.setujuBy;delete p.setujuTgl}
  audit('Mengubah pengajuan '+p.no+(old!==rp(n)?' ('+old+' → '+rp(n)+')':'')+(re?', kembali menunggu persetujuan Direktur':''));
  pdEd='';toast('Pengajuan '+p.no+' diperbarui.'+(re?' Perlu disetujui ulang oleh Direktur.':''));render()}
+
+/* ---------- pengajuan dana: batalkan pencairan yang salah (opsional jadikan perpindahan dana) ---------- */
+let pdUn='';
+const pdTrx=p=>TRX.find(t=>(t.ket||'').startsWith('Pencairan '+p.no+':')&&+t.keluar===+p.n&&t.kas===p.kas)||TRX.find(t=>(t.ket||'').startsWith('Pencairan '+p.no+':'));
+function pdUnOk(p){const r=ROLES[ROLE];if(!p||p.status!=='Dicairkan'||p.komisi||p.refund||p.fm||!(r.cair||r.approve))return false;const t=pdTrx(p);return !!t&&!lockErr(t.tgl)}
+function pdUnPanel(p){const t=pdTrx(p);return `<div class="upbox" style="margin-top:10px"><b>Batalkan pencairan ${p.no}</b>
+ <p class="mut" style="font-size:12.5px;margin:4px 0 10px">Uang keluar ${rp(p.n)} dari ${kasN(p.kas)} tanggal ${tg(t.tgl)} dihapus dari arus kas, dan pengajuan ini dihapus. Kalau uangnya memang sudah ditransfer ke rekening lain milik kantor, pilih <b>jadikan perpindahan dana</b> supaya saldo kedua kas tetap sesuai bank.</p>
+ <div class="form"><div class="field"><label for="pu-mode">Setelah dibatalkan</label><select id="pu-mode" onchange="$('pu-kew').hidden=this.value!=='trf'">${opt('trf','Jadikan perpindahan dana')+opt('hapus','Hapus saja (uang tidak jadi keluar)')}</select></div>
+ <div class="field" id="pu-kew"><label for="pu-ke">Ke kas</label><select id="pu-ke">${kasOpts((KAS.find(k=>!k.arsip&&k.id!==p.kas)||{}).id)}</select></div>
+ <div class="full row"><button class="btn danger" onclick="pdUnDo('${p.no}')">Batalkan pencairan</button><span class="err" id="pu-err"></span></div></div></div>`}
+function pdUnDo(no){const p=PD.find(x=>x.no===no);if(!pdUnOk(p))return;const t=pdTrx(p),mode=$('pu-mode').value,ke=$('pu-ke').value,e=$('pu-err');
+ if(mode==='trf'&&ke===p.kas){e.textContent='Kas tujuan tidak boleh sama dengan kas asal.';return}
+ if(!confirm('Batalkan pencairan '+p.no+' '+rp(p.n)+'?'+(mode==='trf'?'\n\nDicatat ulang sebagai perpindahan dana '+kasN(p.kas).replace(/&amp;/g,'&')+' → '+kasN(ke).replace(/&amp;/g,'&')+' tanggal '+tg(t.tgl)+'.':'\n\nSaldo '+kasN(p.kas).replace(/&amp;/g,'&')+' bertambah kembali '+rp(p.n)+'.')))return;
+ TRX.splice(TRX.indexOf(t),1);PD.splice(PD.indexOf(p),1);
+ if(mode==='trf')TRF.push({id:uid(),tgl:t.tgl,dari:p.kas,ke,n:+p.n,ket:p.judul+' (dari '+p.no+')'});
+ audit('Membatalkan pencairan '+p.no+' '+rp(p.n)+' ('+p.judul+')'+(mode==='trf'?', dicatat ulang sebagai perpindahan dana ke '+kasN(ke):''));
+ pdUn='';toast('Pencairan '+p.no+' dibatalkan.'+(mode==='trf'?' Tercatat sebagai perpindahan dana ke '+kasN(ke)+'.':''));render()}
 
 boot();

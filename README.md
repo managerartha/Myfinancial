@@ -199,3 +199,4 @@ app/
 - Status **Diajukan**: bisa diubah oleh pemohon, Admin Keuangan, atau Direktur.
 - Status **Disetujui**: bisa diubah oleh Admin Keuangan atau Direktur; setelah disimpan status kembali **Diajukan** dan perlu disetujui ulang.
 - Pengajuan komisi, refund, dan fee marketing tidak bisa diubah di sini (nominalnya dihitung otomatis). Pengajuan yang sudah dicairkan tidak bisa diubah.
+- Pengajuan yang sudah **Dicairkan** tapi salah (mis. seharusnya perpindahan dana): tombol **Batalkan pencairan** (Admin Keuangan / Direktur). Uang keluarnya dihapus dari arus kas dan pengajuannya dihapus. Pilih **Jadikan perpindahan dana** (pilih kas tujuan) kalau uangnya memang sudah ditransfer ke rekening kantor lain, atau **Hapus saja** kalau uang tidak jadi keluar. Tidak berlaku untuk komisi, refund, fee marketing, atau periode yang sudah ditutup buku.
