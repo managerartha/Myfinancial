@@ -403,26 +403,18 @@ function steps(s){if(s==='Ditolak')return `<div class="steps"><span class="s don
 VIEWS.pengajuan=()=>{const r=ROLES[ROLE];const list=PD.filter(p=>!pdF||p.status===pdF);
  return `<div class="split">
  <div class="card"><h2>Form pengajuan dana</h2><div class="form">
-  <div class="field full"><label for="d-judul">Keperluan</label><input id="d-judul" placeholder="mis. Konsumsi peserta K3 Umum Batch 12"></div>
-  <div class="field full"><label for="d-plt">Untuk pelatihan</label><select id="d-plt">${pltOpts('','Operasional kantor (bukan pelatihan)')}</select></div>
-  <div class="field"><label for="d-coa">Pos biaya</label><select id="d-coa">${COA.filter(c=>/^[568]/.test(c[0])&&coaActive(c)).map(c=>opt(c[0],c[0]+' '+c[1])).join('')}</select></div>
-  <div class="field"><label for="d-kas">Dicairkan dari kas</label><select id="d-kas">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select></div>
-  <div class="field"><label for="d-n">Nominal (Rp)</label><input id="d-n" inputmode="numeric" placeholder="0"></div>
-  <div class="field"><label for="d-butuh">Dibutuhkan tanggal</label><input id="d-butuh" type="date" value="${addDays(today,5)}"></div>
-  <div class="field full"><label for="d-rinci">Rincian</label><textarea id="d-rinci" rows="3" placeholder="mis. 40 pax × 3 hari × Rp 150.000"></textarea></div>
-  <div class="field full"><label for="d-file">Lampiran (penawaran / nota)</label><input id="d-file" type="file"></div>
-  <div class="full row"><button class="btn pri" onclick="savePd()">Kirim pengajuan</button><span class="err" id="d-err"></span></div>
+  ${pdNewForm()}
  </div>
  <div class="flow" style="margin-top:14px"><span>Diajukan pemohon</span><i>→</i><span>Disetujui Direktur</span><i>→</i><span>Dicairkan Admin Keuangan</span><i>→</i><span>Otomatis masuk Arus Kas</span></div></div>
  <div class="card"><h2>Daftar pengajuan <select aria-label="Filter status" onchange="pdF=this.value;render()" style="font-size:12.5px">${opt('','Semua status',pdF)+['Diajukan','Disetujui','Dicairkan','Ditolak'].map(s=>opt(s,s,pdF)).join('')}</select></h2>
  ${list.map(p=>{const i=PD.indexOf(p);return pdEd===p.no&&pdEdOk(p)?pdEdForm(p):`<div class="pd"><div class="t"><span><span class="mono mut">${p.no}</span> <b>${esc(p.judul)}</b></span><b class="num">${rp(p.n)}</b></div>
   <div class="mut" style="font-size:12.5px">${esc(p.oleh)} · ${tg(p.tgl)} · dari ${kasN(p.kas)} · ${p.plt?p.plt:'operasional'} · butuh ${tg(p.butuh)}</div>
-  <div style="font-size:12.5px">${esc(p.rinci)}</div>
+  ${pdRinciHtml(p)}
   <div class="row" style="justify-content:space-between">${steps(p.status)}<div class="row">
    ${p.status==='Diajukan'&&r.approve?`<button class="btn sm pri" onclick="pdSet(${i},'Disetujui')">Setujui</button><button class="btn sm danger" onclick="pdSet(${i},'Ditolak')">Tolak</button>`:''}
    ${p.status==='Disetujui'&&r.cair?`<button class="btn sm pri" onclick="pdCair(${i})">Cairkan dana</button>`:''}
    ${p.status==='Diajukan'&&!r.approve?'<span class="pill p-warn">Menunggu persetujuan</span>':''}
-   ${pdEdOk(p)?`<button class="btn sm" onclick="pdEd='${p.no}';render()">Ubah</button>`:''}
+   ${pdEdOk(p)?`<button class="btn sm" onclick="pdEdOpen('${p.no}')">Ubah</button>`:''}
    ${pdUnOk(p)?`<button class="btn sm danger" onclick="pdUn='${pdUn===p.no?'':p.no}';render()">${pdUn===p.no?'Tutup':'Batalkan pencairan'}</button>`:''}
   </div></div>${pdUn===p.no&&pdUnOk(p)?pdUnPanel(p):''}</div>`}).join('')||'<p class="mut">Tidak ada pengajuan dengan status ini.</p>'}
  </div></div>
@@ -2914,9 +2906,71 @@ function pdUnPanel(p){const t=pdTrx(p);return `<div class="upbox" style="margin-
 function pdUnDo(no){const p=PD.find(x=>x.no===no);if(!pdUnOk(p))return;const t=pdTrx(p),mode=$('pu-mode').value,ke=$('pu-ke').value,e=$('pu-err');
  if(mode==='trf'&&ke===p.kas){e.textContent='Kas tujuan tidak boleh sama dengan kas asal.';return}
  if(!confirm('Batalkan pencairan '+p.no+' '+rp(p.n)+'?'+(mode==='trf'?'\n\nDicatat ulang sebagai perpindahan dana '+kasN(p.kas).replace(/&amp;/g,'&')+' → '+kasN(ke).replace(/&amp;/g,'&')+' tanggal '+tg(t.tgl)+'.':'\n\nSaldo '+kasN(p.kas).replace(/&amp;/g,'&')+' bertambah kembali '+rp(p.n)+'.')))return;
- TRX.splice(TRX.indexOf(t),1);PD.splice(PD.indexOf(p),1);
+ TRX.filter(x=>x===t||(x.ket||'').startsWith('Pencairan '+p.no+':')).forEach(x=>TRX.splice(TRX.indexOf(x),1));PD.splice(PD.indexOf(p),1);
  if(mode==='trf')TRF.push({id:uid(),tgl:t.tgl,dari:p.kas,ke,n:+p.n,ket:p.judul+' (dari '+p.no+')'});
  audit('Membatalkan pencairan '+p.no+' '+rp(p.n)+' ('+p.judul+')'+(mode==='trf'?', dicatat ulang sebagai perpindahan dana ke '+kasN(ke):''));
  pdUn='';toast('Pencairan '+p.no+' dibatalkan.'+(mode==='trf'?' Tercatat sebagai perpindahan dana ke '+kasN(ke)+'.':''));render()}
+
+/* ---------- pengajuan dana: rincian beberapa baris (akun · keterangan · nominal) + lampiran ---------- */
+let PDN=null,PDE=null;
+const pdCoas=cur=>COA.filter(c=>(/^[568]/.test(c[0])&&coaActive(c))||(cur&&c[0]===cur));
+const pdNum=v=>parseInt(String(v||'').replace(/\D/g,''))||0;
+const pdTot=S=>S.rows.reduce((a,r)=>a+pdNum(r.n),0);
+function pdNInit(){PDN={judul:'',plt:'',kas:(KAS.find(k=>!k.arsip)||{}).id,butuh:addDays(today,5),rinci:'',rows:[{coa:'',ket:'',n:''}],files:[],up:0,err:''}}
+function pdRows(S,V,pre){const row=(r,i)=>`<div class="nt-row pd-row">
+  <div class="nt-c"><span class="nt-l">Pos biaya</span><select id="${pre}-coa-${i}" class="cp-sel" aria-label="Pos biaya baris ${i+1}" onchange="${V}.rows[${i}].coa=this.value">${opt('','Pilih pos biaya…',r.coa)+pdCoas(r.coa).map(c=>opt(c[0],c[0]+' '+c[1],r.coa)).join('')}</select></div>
+  <div class="nt-c"><span class="nt-l">Keterangan</span><input aria-label="Keterangan baris ${i+1}" value="${esc(r.ket)}" placeholder="mis. ${['Honor instruktur','Transport','Makan peserta'][i%3]}" oninput="${V}.rows[${i}].ket=this.value"></div>
+  <div class="nt-c"><span class="nt-l">Nominal (Rp)</span><input class="num" inputmode="numeric" aria-label="Nominal baris ${i+1}" value="${esc(r.n)}" placeholder="0" oninput="${V}.rows[${i}].n=this.value;const e=$('${pre}-tot');if(e)e.textContent=rp(pdTot(${V}))"></div>
+  <button class="btn sm danger nt-x" type="button" title="Hapus baris" aria-label="Hapus baris ${i+1}" ${S.rows.length>1?'':'disabled'} onclick="${V}.rows.splice(${i},1);render()">✕</button></div>`;
+ return `<div class="field full"><div class="nt-head pd-row"><span>Pos biaya</span><span>Keterangan</span><span class="num">Nominal (Rp)</span><span></span></div>${S.rows.map(row).join('')}
+  <div class="row" style="justify-content:space-between;margin-top:8px"><button class="btn sm" type="button" onclick="${V}.rows.push({coa:'',ket:'',n:''});render()">+ Tambah baris</button><span>Total <b class="num" id="${pre}-tot">${rp(pdTot(S))}</b></span></div></div>`}
+function pdFiles(S,V,pre){return `<div class="field full dropz" data-drop="${pre}-file"><label for="${pre}-file">Lampiran (penawaran / nota) <span class="mut" style="font-weight:400">opsional · bisa beberapa file · tarik & lepas ke sini</span></label>
+  <input type="file" id="${pre}-file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp,image/heic,.heic" onchange="pdUpload(${V},[...this.files]);this.value=''">
+  <div class="row" style="flex-wrap:wrap;gap:6px;margin-top:6px">${S.files.map((f,i)=>`<span class="row" style="gap:2px">${chip({bukti:f})}<button class="btn sm" type="button" aria-label="Lepas lampiran ${esc(f.nama)}" onclick="${V}.files.splice(${i},1);render()">✕</button></span>`).join('')}${S.up?`<span class="mut">Mengunggah ${S.up} file…</span>`:''}</div></div>`}
+async function pdUpload(S,fs){for(const f of fs){const pe=pdfErr(f);if(pe){toast(f.name+': '+pe);continue}S.up++;render();try{const u=await uploadPdf(f);S.files.push({id:u.id,nama:u.nama,size:u.size})}catch(e){toast(f.name+': '+e.message)}S.up--;render()}}
+function pdNewForm(){if(!PDN)pdNInit();const S=PDN;
+ return `<div class="field full"><label for="d-judul">Keperluan</label><input id="d-judul" value="${esc(S.judul)}" placeholder="mis. Operasional K3 Umum Batch 12" oninput="PDN.judul=this.value"></div>
+  <div class="field full"><label for="d-plt">Untuk pelatihan</label><select id="d-plt" onchange="PDN.plt=this.value">${pltOpts(S.plt,'Operasional kantor (bukan pelatihan)')}</select></div>
+  <div class="field"><label for="d-kas">Dicairkan dari kas</label><select id="d-kas" onchange="PDN.kas=this.value">${kasOpts(S.kas)}</select></div>
+  <div class="field"><label for="d-butuh">Dibutuhkan tanggal</label><input id="d-butuh" type="date" value="${S.butuh}" onchange="PDN.butuh=this.value"></div>
+  ${pdRows(S,'PDN','dn')}
+  <div class="field full"><label for="d-rinci">Catatan <span class="mut" style="font-weight:400">(opsional)</span></label><textarea id="d-rinci" rows="2" placeholder="mis. 40 pax × 3 hari × Rp 150.000" oninput="PDN.rinci=this.value">${esc(S.rinci)}</textarea></div>
+  ${pdFiles(S,'PDN','dn')}
+  <div class="full row"><button class="btn pri" onclick="savePd()" ${S.up?'disabled':''}>Kirim pengajuan</button><button class="btn" type="button" onclick="pdNInit();render()">Kosongkan</button><span class="err" id="d-err">${esc(S.err||'')}</span></div>`}
+function pdItemsOf(S,errEl){const rows=S.rows.map(r=>({coa:r.coa,ket:String(r.ket||'').trim(),n:pdNum(r.n)})).filter(r=>r.coa||r.n||r.ket);
+ if(!rows.length){errEl('Isi minimal satu baris rincian (pos biaya dan nominal).');return null}
+ for(let i=0;i<rows.length;i++){if(!rows[i].coa){errEl('Baris '+(i+1)+': pilih pos biaya.');return null}if(!rows[i].n){errEl('Baris '+(i+1)+': isi nominal.');return null}}return rows}
+savePd=function(){const S=PDN,e=m=>{S.err=m;const el=$('d-err');if(el)el.textContent=m};const j=S.judul.trim();if(!j)return e('Isi keperluan.');
+ const items=pdItemsOf(S,e);if(!items)return;const n=items.reduce((a,r)=>a+r.n,0),no=pdNo();
+ const d={no,tgl:today,judul:j,oleh:meUser().nama+' ('+ROLE+')',plt:S.plt,kas:S.kas,coa:items[0].coa,n,butuh:S.butuh,status:'Diajukan',rinci:S.rinci.trim()||'–',items};if(S.files.length)d.bukti=S.files.map(f=>({...f}));
+ PD.unshift(d);audit('Mengajukan dana '+no+' '+rp(n)+' ('+items.length+' rincian)');PDN=null;toast('Pengajuan '+no+' terkirim ke Direktur.');render()};
+function pdRinciHtml(p){const it=p.items&&p.items.length?p.items:null;
+ return `${it&&(it.length>1||it[0].ket)?`<table class="tbl" style="margin:6px 0;font-size:12.5px"><tbody>${it.map((r,i)=>`<tr><td class="num mut" style="width:22px">${i+1}.</td><td>${esc(r.ket||coaN(r.coa))}<div class="mut" style="font-size:11.5px"><span class="mono">${r.coa}</span> ${coaN(r.coa)}</div></td><td class="num">${nn(r.n)}</td></tr>`).join('')}</tbody></table>`:''}
+ ${p.rinci&&p.rinci!=='–'||!it?`<div style="font-size:12.5px">${esc(p.rinci||'–')}</div>`:''}${(p.bukti||[]).length?`<div class="row" style="flex-wrap:wrap;gap:4px;margin:4px 0">${p.bukti.map(f=>chip({bukti:f})).join('')}</div>`:''}`}
+/* ubah pengajuan dengan rincian */
+function pdEdOpen(no){const p=PD.find(x=>x.no===no);if(!p)return;pdEd=no;
+ PDE={no,judul:p.judul,plt:p.plt||'',kas:p.kas,butuh:p.butuh||'',rinci:p.rinci==='–'?'':p.rinci||'',rows:(p.items&&p.items.length?p.items:[{coa:p.coa,ket:'',n:p.n}]).map(r=>({coa:r.coa,ket:r.ket||'',n:String(r.n)})),files:(p.bukti||[]).map(f=>({...f})),up:0,err:''};render()}
+pdEdForm=function(p){if(!PDE||PDE.no!==p.no)pdEdOpen(p.no);const S=PDE;
+ return `<div class="pd" style="border:1px solid var(--accent);border-radius:8px;padding:12px"><div class="t"><span><span class="mono mut">${p.no}</span> <b>Ubah pengajuan</b></span>${p.status==='Disetujui'?'<span class="pill p-warn">Sudah disetujui: setelah diubah perlu disetujui ulang</span>':''}</div>
+  <div class="form" style="margin-top:8px">
+  <div class="field full"><label for="pe-judul">Keperluan</label><input id="pe-judul" value="${esc(S.judul)}" oninput="PDE.judul=this.value"></div>
+  <div class="field full"><label for="pe-plt">Untuk pelatihan</label><select id="pe-plt" onchange="PDE.plt=this.value">${pltOpts(S.plt,'Operasional kantor (bukan pelatihan)')}</select></div>
+  <div class="field"><label for="pe-kas">Dicairkan dari kas</label><select id="pe-kas" onchange="PDE.kas=this.value">${kasOpts(S.kas)}</select></div>
+  <div class="field"><label for="pe-butuh">Dibutuhkan tanggal</label><input id="pe-butuh" type="date" value="${S.butuh}" onchange="PDE.butuh=this.value"></div>
+  ${pdRows(S,'PDE','pe')}
+  <div class="field full"><label for="pe-rinci">Catatan</label><textarea id="pe-rinci" rows="2" oninput="PDE.rinci=this.value">${esc(S.rinci)}</textarea></div>
+  ${pdFiles(S,'PDE','pe')}
+  <div class="full row"><button class="btn pri" onclick="pdEdSave('${p.no}')" ${S.up?'disabled':''}>Simpan perubahan</button><button class="btn" onclick="pdEd='';PDE=null;render()">Batal</button><span class="err" id="pe-err">${esc(S.err||'')}</span></div></div></div>`};
+pdEdSave=function(no){const p=PD.find(x=>x.no===no),S=PDE;if(!pdEdOk(p)||!S)return;const e=m=>{S.err=m;const el=$('pe-err');if(el)el.textContent=m};const j=S.judul.trim();if(!j)return e('Isi keperluan.');
+ const items=pdItemsOf(S,e);if(!items)return;const n=items.reduce((a,r)=>a+r.n,0),old=rp(p.n),re=p.status==='Disetujui';
+ Object.assign(p,{judul:j,plt:S.plt,kas:S.kas,butuh:S.butuh,rinci:S.rinci.trim()||'–',coa:items[0].coa,n,items});if(S.files.length)p.bukti=S.files.map(f=>({...f}));else delete p.bukti;
+ if(re){p.status='Diajukan';delete p.setujuBy;delete p.setujuTgl}
+ audit('Mengubah pengajuan '+p.no+(old!==rp(n)?' ('+old+' → '+rp(n)+')':'')+(re?', kembali menunggu persetujuan Direktur':''));
+ pdEd='';PDE=null;toast('Pengajuan '+p.no+' diperbarui.'+(re?' Perlu disetujui ulang oleh Direktur.':''));render()};
+/* pencairan: satu transaksi kas per baris rincian */
+{const _pdCairI=pdCair;pdCair=function(i){const p=PD[i];if(!p||p.komisi||p.refund||!p.items||p.items.length<2)return _pdCairI(i);
+ if(saldo(p.kas)<p.n){toast('Saldo '+kasN(p.kas)+' tidak cukup. Pindahkan dana dulu.');return}
+ p.status='Dicairkan';p.items.forEach(r=>TRX.push({id:uid(),tgl:today,kas:p.kas,coa:r.coa,ket:'Pencairan '+p.no+': '+p.judul+(r.ket?' · '+r.ket:''),plt:p.plt,masuk:0,keluar:+r.n,...(p.bukti?{bukti:p.bukti.map(f=>({...f}))}:{})}));
+ audit('Mencairkan '+p.no+' '+rp(p.n)+' ('+p.items.length+' rincian)');toast('Dana '+rp(p.n)+' dicairkan dari '+kasN(p.kas)+' dan tercatat di arus kas ('+p.items.length+' baris).');render()}}
 
 boot();
