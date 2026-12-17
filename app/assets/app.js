@@ -3012,4 +3012,22 @@ function kwSigMet(by,pre){const u=userBy(by||3);
   <span class="mut" style="font-size:12px;flex:1;min-width:200px">${(()=>{const k=KWL[selKw],on=kwMetOn(k),big=k&&+k.n>5000000;return (big?'Nominal di atas Rp5.000.000, jadi otomatis bermeterai. ':'Nominal sampai Rp5.000.000 tidak wajib meterai. ')+(on?'Cetak, tempel meterai Rp10.000 di kotaknya, lalu tanda tangan basah melewati meterai.':'Centang kalau klien tetap minta meterai.')})()}</span></div></div>`;
  return h.replace('<div class="doc" id="k-prev"></div>',`<div>${ctl}<div class="doc" id="k-prev"></div></div>`)}}
 
+/* ---------- invoice bermeterai + pilih penandatangan (seperti kuitansi) ---------- */
+let ivSign='';const ivMetSet={};
+const ivAmt=i=>{const sub=(+i.qty||0)*(+i.harga||0);return sub+(i.ppn?sub*0.11:0)-(i.pph23?Math.round(sub*0.02):0)-(+i.pot||0)};
+const ivMetOn=(i,no)=>no in ivMetSet?ivMetSet[no]:ivAmt(i)>5000000;
+const ivCurNo=()=>invSel||invEdNo||nextInv();
+let _ivLast=null;
+{const _id=invDoc;invDoc=function(i,no){const h=_id(i,no);_ivLast={i,no};const met=ivMetOn(i,no);if(!met&&!ivSign)return h;
+ const a='<div class="sign"><div>'+sigBlock(i.by,'Hormat kami,')+'</div></div>',by=ivSign?+ivSign||ivSign:i.by;
+ const b='<div class="sign"><div style="width:'+(met?'240':'180')+'px">'+(met?kwSigMet(by,'Hormat kami,'):sigBlock(by,'Hormat kami,'))+'</div></div>';return h.includes(a)?h.replace(a,b):h}}
+function ivMetTog(on){ivMetSet[ivCurNo()]=on;render()}
+{const _iv2=VIEWS.invoice;VIEWS.invoice=()=>{const h=_iv2(),us=USERS.filter(u=>u.aktif!==false&&(u.peran==='Direktur'||u.peran==='Admin Keuangan'));
+ const no=ivCurNo(),cur=invSel?allInv().find(v=>v.no===invSel):invEdNo?INV.find(v=>v.no===invEdNo):ID,amt=cur?ivAmt(cur):0,on=cur?ivMetOn(cur,no):false;
+ const ctl=`<div class="card" style="margin-bottom:12px;padding:12px 14px"><div class="row" style="flex-wrap:wrap;gap:14px;align-items:flex-end">
+  <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${on?'checked':''} onchange="ivMetTog(this.checked)"> <b>Invoice bermeterai</b></label>
+  <div class="field" style="min-width:220px;margin:0"><label for="iv-sign">Ditandatangani oleh</label><select id="iv-sign" onchange="ivSign=this.value;render()">${opt('','Pembuat invoice (bawaan)',ivSign)+us.map(u=>opt(String(u.id),u.nama+' · '+u.peran,ivSign)).join('')}</select></div>
+  <span class="mut" style="font-size:12px;flex:1;min-width:200px">${(amt>5000000?'Nominal di atas Rp5.000.000, jadi otomatis bermeterai. ':'Nominal sampai Rp5.000.000 tidak wajib meterai. ')+(on?'Cetak, tempel meterai Rp10.000 di kotaknya, lalu tanda tangan basah melewati meterai.':'Centang kalau klien tetap minta meterai.')}</span></div></div>`;
+ return h.replace('<div class="doc" id="i-prev"></div>',ctl+'<div class="doc" id="i-prev"></div>')}}
+
 boot();
