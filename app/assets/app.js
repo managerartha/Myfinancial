@@ -342,7 +342,7 @@ VIEWS.invoice=()=>{const canMake=ROLES[ROLE].cair;
  ${(()=>{const A=allInv(),L=A.filter(i=>!invF||i.src===invF);return `<div class="card"><h2><span>Daftar invoice <select aria-label="Sumber invoice" onchange="invF=this.value;render()" style="font-size:12.5px">${opt('','Semua invoice',invF)+opt('Korporat','Klien korporat',invF)+opt('Peserta','Per peserta (otomatis)',invF)}</select></span><small>${L.length} invoice · sisa piutang ${rp(L.filter(i=>i.status!=='Lunas').reduce((s,i)=>s+invTotal(i)-(i.paid||0),0))}</small></h2>
  <div class="tbl-wrap" style="max-height:520px;overflow-y:auto"><table class="tbl"><thead><tr><th>Nomor</th><th>Tanggal</th><th>Klien / peserta</th><th>Pelatihan</th><th class="num">Total</th><th class="num">Dibayar</th><th>Jatuh tempo</th><th>Status</th><th></th></tr></thead><tbody>
  ${L.map(i=>`<tr><td class="mono">${i.no}</td><td class="num">${tg(i.tgl)}</td><td>${esc(i.klien)}</td><td class="mono">${i.plt}</td><td class="num">${nn(invTotal(i))}</td><td class="num">${i.src==='Peserta'?nn(i.paid):i.status==='Lunas'?nn(invTotal(i)):'–'}</td><td class="num">${tg(i.jt)}</td><td><span class="pill ${i.status==='Lunas'?'p-in':i.status==='Sebagian'?'p-tr':'p-warn'}">${i.status}</span></td>
- <td>${i.src==='Peserta'?`<a class="btn sm" style="text-decoration:none" href="#peserta" onclick="selBatch='${i.plt}';selPes='${i.pes}';docTab='inv'">Buka peserta</a>`:i.status!=='Lunas'&&can('kuitansi')?`<div class="row"><select id="lk-${i._ix}" aria-label="Kas penerima">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select><button class="btn sm pri" onclick="lunasi(${i._ix})">Catat pelunasan</button></div>`:i.src==='Korporat'&&invUnpaidOk(INV[i._ix])?`<button class="btn sm danger" onclick="invUnpay(${i._ix})">Batalkan pelunasan</button>`:''}</td></tr>`).join('')}
+ <td>${i.src==='Peserta'?`<a class="btn sm" style="text-decoration:none" href="#peserta" onclick="selBatch='${i.plt}';selPes='${i.pes}';docTab='inv'">Buka peserta</a>`:i.status!=='Lunas'&&can('kuitansi')?`<div class="row"><select id="lk-${i._ix}" aria-label="Kas penerima">${kasOpts((KAS.find(k=>!k.arsip)||{}).id)}</select><button class="btn sm pri" onclick="lunasi(${i._ix})">Catat pelunasan</button></div>${invEdBtns(i._ix)}`:i.src==='Korporat'&&invUnpaidOk(INV[i._ix])?`<button class="btn sm danger" onclick="invUnpay(${i._ix})">Batalkan pelunasan</button>`:''}</td></tr>`).join('')}
  </tbody></table></div>
  <p class="note" style="margin:12px 0 0">Invoice peserta dibuat otomatis saat peserta didaftarkan atau diimpor. Untuk invoice korporat, saat pelunasan dicatat sistem otomatis menambah uang masuk ke kas, mengakui pendapatan, dan membuat kuitansi bernomor.</p></div>`})()}`};
 let invF='';
@@ -2862,13 +2862,14 @@ invUnpay=function(ix){const i=INV[ix];if(!invUnpaidOk(i))return;const n=invTotal
 /* ---------- piutang: hapus tagihan (klien/peserta tidak jadi ikut) ---------- */
 function ptgDelBtn(r){if(!ROLES[ROLE].cair)return'';
  if(r.src==='Peserta'){const x=PES.find(q=>q.id===r.pes);if(!x)return'';return `<button class="btn sm danger" onclick="ptgDel('P','${x.id}')" title="${pesDelOk(x)?'Hapus peserta beserta tagihannya':'Sudah ada pembayaran: batalkan / refund di halaman peserta'}">Hapus</button>`}
- const i=INV[r._ix];if(!i||i.status==='Lunas')return'';const why=lockErr(i.tgl||today)?'Periode invoice ini sudah ditutup buku':KOM.some(q=>q.ref===i.no)?'Invoice ini punya komisi tercatat':'';return why?`<button class="btn sm" disabled title="${why}">Hapus</button>`:`<button class="btn sm danger" onclick="ptgDel('I',${r._ix})">Hapus</button>`}
+ const i=INV[r._ix];if(!i||i.status==='Lunas')return'';const why=lockErr(i.tgl||today)?'Periode invoice ini sudah ditutup buku':KOM.some(q=>(q.ref===i.no||q.ref==='INV:'+i.no)&&q.status!=='Dipotong')?'Invoice ini punya komisi tercatat':'';return why?`<button class="btn sm" disabled title="${why}">Hapus</button>`:`<button class="btn sm danger" onclick="ptgDel('I',${r._ix})">Hapus</button>`}
 function ptgDel(k,id){
  if(k==='P'){const x=PES.find(q=>q.id===id);if(!x)return;
   if(!pesDelOk(x)){if(paid(x)>0||x.bayar.length){if(confirm(x.nama+' sudah membayar '+rp(paid(x))+'.\n\nKarena ada uang yang sudah masuk, peserta ini tidak dihapus tetapi dibatalkan (refund atau hangus) supaya kas tetap cocok.\n\nBuka halaman peserta sekarang?')){selBatch=x.plt;selPes=x.id;lcOpen='batal';setOpen=false;location.hash='peserta'}}else toast('Peserta ini tidak bisa dihapus (punya komisi, sudah dibatalkan, atau periodenya sudah ditutup).');return}
   pesDel(x.id);return}
  const i=INV[id];if(!i||i.status==='Lunas')return;const n=invTotal(i);
  if(!confirm('Hapus invoice '+i.no+' ('+i.klien+') senilai '+rp(n)+'?\n\n'+(i.awal?'Ini tagihan dari sistem lama (saldo awal). Menghapusnya berarti piutang ini dianggap tidak ada / tidak ditagih lagi, dan saldo awal piutang berkurang.':'Tagihan ini hilang dari daftar piutang dan tidak dihitung sebagai pendapatan.')+'\n\nPakai hanya kalau klien tidak jadi ikut atau invoice salah dibuat.'))return;
+ KOM.filter(q=>q.ref==='INV:'+i.no&&q.status==='Dipotong').forEach(q=>KOM.splice(KOM.indexOf(q),1));if(invEdNo===i.no)invEdCancel(1);
  INV.splice(id,1);audit('Menghapus invoice '+i.no+' '+i.klien+' '+rp(n)+(i.awal?' (piutang saldo awal)':''));toast('Invoice '+i.no+' dihapus.');render()}
 
 /* ---------- pengajuan dana: ubah (selama belum dicairkan) ---------- */
@@ -2972,5 +2973,43 @@ pdEdSave=function(no){const p=PD.find(x=>x.no===no),S=PDE;if(!pdEdOk(p)||!S)retu
  if(saldo(p.kas)<p.n){toast('Saldo '+kasN(p.kas)+' tidak cukup. Pindahkan dana dulu.');return}
  p.status='Dicairkan';p.items.forEach(r=>TRX.push({id:uid(),tgl:today,kas:p.kas,coa:r.coa,ket:'Pencairan '+p.no+': '+p.judul+(r.ket?' · '+r.ket:''),plt:p.plt,masuk:0,keluar:+r.n,...(p.bukti?{bukti:p.bukti.map(f=>({...f}))}:{})}));
  audit('Mencairkan '+p.no+' '+rp(p.n)+' ('+p.items.length+' rincian)');toast('Dana '+rp(p.n)+' dicairkan dari '+kasN(p.kas)+' dan tercatat di arus kas ('+p.items.length+' baris).');render()}}
+
+/* ---------- invoice korporat: ubah & hapus ---------- */
+let invEdNo='';
+const invEdIxOf=()=>INV.findIndex(x=>x.no===invEdNo);
+function invEdBtns(ix){if(!ROLES[ROLE].cair)return'';const i=INV[ix];if(!i||i.status==='Lunas')return'';const lk=lockErr(i.tgl||today);
+ return `<div class="row" style="margin-top:4px"><button class="btn sm" ${lk?'disabled title="Periode invoice ini sudah ditutup buku"':''} onclick="invEdit(${ix})">Ubah</button>${ptgDelBtn({src:'Korporat',_ix:ix})}</div>`}
+function invEdit(ix){const i=INV[ix];if(!i||i.status==='Lunas'||lockErr(i.tgl||today))return;invEdNo=i.no;invSel='';
+ ID={klien:i.klien||'',alamat:i.alamat||'',plt:i.plt||'',desk:i.desk||'',qty:+i.qty||1,harga:+i.harga||0,ppn:!!i.ppn,pph23:!!i.pph23,jt:i.jt||'',src:i.src||'',pot:+i.pot||0,potNm:i.potNm||''};render();window.scrollTo(0,0)}
+function invEdCancel(q){invEdNo='';ID={klien:'',alamat:'',plt:'',desk:'',qty:1,harga:0,ppn:false,pph23:false,jt:addDays(today,14),src:''};if(!q)render()}
+function invEdSave(){const ix=invEdIxOf(),i=INV[ix];if(!i){invEdCancel();return}if(i.status==='Lunas'){toast('Invoice sudah lunas. Batalkan pelunasan dulu kalau mau diubah.');return}
+ if(!ID.klien.trim()){toast('Isi nama klien.');return}if(!(+ID.harga>0)||!(+ID.qty>0)){toast('Isi jumlah dan harga.');return}
+ const pot=potOk(ID.src)?(+ID.pot||0):0;if(pot&&pot>=ID.qty*ID.harga*(ID.pph23?.98:1)){toast('Potongan fee lebih besar dari tagihan.');return}
+ const old=rp(invTotal(i));Object.assign(i,{klien:ID.klien.trim(),alamat:ID.alamat,plt:ID.plt,desk:ID.desk,qty:+ID.qty,harga:+ID.harga,ppn:!!ID.ppn,pph23:!!ID.pph23,jt:ID.jt,src:ID.src,pot,potNm:pot?srcN(ID.src):''});
+ if(typeof komPot==='function'&&(pot||KOM.some(q=>q.ref==='INV:'+i.no)))komPot('INV:'+i.no,i.src,i.plt,pot,i.klien);
+ audit('Mengubah invoice '+i.no+' '+i.klien+(old!==rp(invTotal(i))?' ('+old+' → '+rp(invTotal(i))+')':''));toast('Invoice '+i.no+' diperbarui.');invEdCancel()}
+function invDel(ix){ptgDel('I',ix)}
+{const _iv=VIEWS.invoice;VIEWS.invoice=()=>{let h=_iv();if(!invEdNo)return h;const i=INV[invEdIxOf()];if(!i){invEdNo='';return h}
+ h=h.replace(/<h2>Buat invoice <small>nomor otomatis: <span class="mono">[^<]*<\/span><\/small><\/h2>/,`<h2>Ubah invoice <small><span class="mono">${esc(i.no)}</span>${i.awal?' · tagihan sistem lama':''}</small></h2>`);
+ h=h.replace('<button class="btn pri" onclick="saveInv()">Simpan invoice</button>','<button class="btn pri" onclick="invEdSave()">Simpan perubahan</button><button class="btn" onclick="invEdCancel()">Batal</button>');
+ return h.replace(/<tr( class="sel")?><td class="mono">(INV[^<]*)/g,(m,c,no)=>no===invEdNo?`<tr class="sel"><td class="mono">${no}`:m)}}
+{const _ip=invPreview;invPreview=function(){const e=$('i-prev');if(e&&invEdNo&&!invSel){const i=INV[invEdIxOf()];if(i){e.innerHTML=invDoc({...ID,tgl:i.tgl,by:i.by},i.no);return}}return _ip()}}
+
+/* ---------- kuitansi bermeterai + pilih penandatangan ---------- */
+let kwMet=false,kwSign='';
+function kwSigMet(by,pre){const u=userBy(by||3);
+ return `${pre}<div style="position:relative;height:92px;margin:4px 0">
+  <div style="position:absolute;left:0;top:4px;width:70px;height:84px;border:1.5px dashed #9aa5b4;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8a94a3;font-size:9px;line-height:1.25;text-align:center;background:#fafbfc">METERAI<b style="font-size:11px;color:#6b7686">10000</b><span>tempel di sini</span></div>
+  <div style="position:absolute;left:40px;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center">${u.ttd?`<img src="${u.ttd}" alt="Tanda tangan ${esc(u.nama)}" style="max-height:70px;max-width:160px">`:''}</div></div>
+  <b>${esc(u.nama)}</b><div style="color:#777">${esc(u.peran)}</div>`}
+{const _kd=kwDoc;kwDoc=function(k){const h=_kd(k);if(!kwMet&&!kwSign)return h;const pre=(co('kota')||'Jakarta')+', '+tgF(k.tgl),by=kwSign?+kwSign||kwSign:k.by;
+ const a='<div style="text-align:center;width:180px">'+sigBlock(k.by,pre)+'</div>';
+ const b='<div style="text-align:center;width:'+(kwMet?'240':'180')+'px">'+(kwMet?kwSigMet(by,pre):sigBlock(by,pre))+'</div>';return h.includes(a)?h.replace(a,b):h}}
+{const _kv=VIEWS.kuitansi;VIEWS.kuitansi=()=>{const h=_kv(),us=USERS.filter(u=>u.aktif!==false&&(u.peran==='Direktur'||u.peran==='Admin Keuangan'));
+ const ctl=`<div class="card" style="margin-bottom:12px;padding:12px 14px"><div class="row" style="flex-wrap:wrap;gap:14px;align-items:flex-end">
+  <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${kwMet?'checked':''} onchange="kwMet=this.checked;render()"> <b>Kuitansi bermeterai</b></label>
+  <div class="field" style="min-width:220px;margin:0"><label for="kw-sign">Ditandatangani oleh</label><select id="kw-sign" onchange="kwSign=this.value;render()">${opt('','Pembuat kuitansi (bawaan)',kwSign)+us.map(u=>opt(String(u.id),u.nama+' · '+u.peran,kwSign)).join('')}</select></div>
+  <span class="mut" style="font-size:12px;flex:1;min-width:200px">${kwMet?'Cetak kuitansi, tempel meterai Rp10.000 di kotak yang disediakan, lalu tanda tangan basah melewati meterai.':'Centang untuk menambahkan kotak meterai Rp10.000 di samping tanda tangan.'}</span></div></div>`;
+ return h.replace('<div class="doc" id="k-prev"></div>',`<div>${ctl}<div class="doc" id="k-prev"></div></div>`)}}
 
 boot();
