@@ -204,4 +204,4 @@ app/
 
 ### Invoice: ubah & hapus · Kuitansi bermeterai
 - Invoice korporat yang belum lunas punya tombol **Ubah** dan **Hapus** di Daftar invoice. **Ubah** membuka data invoice di form kiri (judul berubah jadi "Ubah invoice …"), lalu **Simpan perubahan**. Nomor invoice tetap. Invoice lunas: batalkan pelunasan dulu. Invoice peserta diubah dari halaman peserta (Atur harga & invoice).
-- Halaman **Kuitansi**: centang **Kuitansi bermeterai** untuk menambah kotak meterai Rp10.000 di samping tanda tangan, dan pilih **Ditandatangani oleh** (mis. Direktur). Tanda tangan diambil dari Pengguna & Akses. Cetak, tempel meterai, lalu tanda tangan basah melewati meterai.
+- Halaman **Kuitansi**: kuitansi di atas Rp5.000.000 otomatis menampilkan kotak meterai Rp10.000 di samping tanda tangan; centang/hapus centang **Kuitansi bermeterai** untuk mengubahnya per kuitansi, dan pilih **Ditandatangani oleh** (mis. Direktur). Tanda tangan diambil dari Pengguna & Akses. Cetak, tempel meterai, lalu tanda tangan basah melewati meterai.

@@ -2996,20 +2996,20 @@ function invDel(ix){ptgDel('I',ix)}
 {const _ip=invPreview;invPreview=function(){const e=$('i-prev');if(e&&invEdNo&&!invSel){const i=INV[invEdIxOf()];if(i){e.innerHTML=invDoc({...ID,tgl:i.tgl,by:i.by},i.no);return}}return _ip()}}
 
 /* ---------- kuitansi bermeterai + pilih penandatangan ---------- */
-let kwMet=false,kwSign='';
+let kwMet=false,kwSign='';const kwMetSet={};const kwMetOn=k=>k?(k.no in kwMetSet?kwMetSet[k.no]:+k.n>5000000):false;
 function kwSigMet(by,pre){const u=userBy(by||3);
  return `${pre}<div style="position:relative;height:92px;margin:4px 0">
   <div style="position:absolute;left:0;top:4px;width:70px;height:84px;border:1.5px dashed #9aa5b4;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#8a94a3;font-size:9px;line-height:1.25;text-align:center;background:#fafbfc">METERAI<b style="font-size:11px;color:#6b7686">10000</b><span>tempel di sini</span></div>
   <div style="position:absolute;left:40px;right:0;top:0;bottom:0;display:flex;align-items:center;justify-content:center">${u.ttd?`<img src="${u.ttd}" alt="Tanda tangan ${esc(u.nama)}" style="max-height:70px;max-width:160px">`:''}</div></div>
   <b>${esc(u.nama)}</b><div style="color:#777">${esc(u.peran)}</div>`}
-{const _kd=kwDoc;kwDoc=function(k){const h=_kd(k);if(!kwMet&&!kwSign)return h;const pre=(co('kota')||'Jakarta')+', '+tgF(k.tgl),by=kwSign?+kwSign||kwSign:k.by;
+{const _kd=kwDoc;kwDoc=function(k){const h=_kd(k);const kwMet=kwMetOn(k);if(!kwMet&&!kwSign)return h;const pre=(co('kota')||'Jakarta')+', '+tgF(k.tgl),by=kwSign?+kwSign||kwSign:k.by;
  const a='<div style="text-align:center;width:180px">'+sigBlock(k.by,pre)+'</div>';
  const b='<div style="text-align:center;width:'+(kwMet?'240':'180')+'px">'+(kwMet?kwSigMet(by,pre):sigBlock(by,pre))+'</div>';return h.includes(a)?h.replace(a,b):h}}
 {const _kv=VIEWS.kuitansi;VIEWS.kuitansi=()=>{const h=_kv(),us=USERS.filter(u=>u.aktif!==false&&(u.peran==='Direktur'||u.peran==='Admin Keuangan'));
  const ctl=`<div class="card" style="margin-bottom:12px;padding:12px 14px"><div class="row" style="flex-wrap:wrap;gap:14px;align-items:flex-end">
-  <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${kwMet?'checked':''} onchange="kwMet=this.checked;render()"> <b>Kuitansi bermeterai</b></label>
+  <label class="row" style="gap:6px;cursor:pointer"><input type="checkbox" ${kwMetOn(KWL[selKw])?'checked':''} onchange="const k=KWL[selKw];if(k)kwMetSet[k.no]=this.checked;render()"> <b>Kuitansi bermeterai</b></label>
   <div class="field" style="min-width:220px;margin:0"><label for="kw-sign">Ditandatangani oleh</label><select id="kw-sign" onchange="kwSign=this.value;render()">${opt('','Pembuat kuitansi (bawaan)',kwSign)+us.map(u=>opt(String(u.id),u.nama+' · '+u.peran,kwSign)).join('')}</select></div>
-  <span class="mut" style="font-size:12px;flex:1;min-width:200px">${kwMet?'Cetak kuitansi, tempel meterai Rp10.000 di kotak yang disediakan, lalu tanda tangan basah melewati meterai.':'Centang untuk menambahkan kotak meterai Rp10.000 di samping tanda tangan.'}</span></div></div>`;
+  <span class="mut" style="font-size:12px;flex:1;min-width:200px">${(()=>{const k=KWL[selKw],on=kwMetOn(k),big=k&&+k.n>5000000;return (big?'Nominal di atas Rp5.000.000, jadi otomatis bermeterai. ':'Nominal sampai Rp5.000.000 tidak wajib meterai. ')+(on?'Cetak, tempel meterai Rp10.000 di kotaknya, lalu tanda tangan basah melewati meterai.':'Centang kalau klien tetap minta meterai.')})()}</span></div></div>`;
  return h.replace('<div class="doc" id="k-prev"></div>',`<div>${ctl}<div class="doc" id="k-prev"></div></div>`)}}
 
 boot();
