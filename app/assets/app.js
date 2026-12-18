@@ -3030,4 +3030,17 @@ function ivMetTog(on){ivMetSet[ivCurNo()]=on;render()}
   <span class="mut" style="font-size:12px;flex:1;min-width:200px">${(amt>5000000?'Nominal di atas Rp5.000.000, jadi otomatis bermeterai. ':'Nominal sampai Rp5.000.000 tidak wajib meterai. ')+(on?'Cetak, tempel meterai Rp10.000 di kotaknya, lalu tanda tangan basah melewati meterai.':'Centang kalau klien tetap minta meterai.')}</span></div></div>`;
  return h.replace('<div class="doc" id="i-prev"></div>',ctl+'<div class="doc" id="i-prev"></div>')}}
 
+/* ---------- ringkasan: posisi kas + piutang (untuk Direktur) ---------- */
+function posKP(){const kas=totalKas(),pr=piutangRows(),piu=pr.reduce((a,r)=>a+r.sisa,0),telat=pr.filter(r=>r.late>0).reduce((a,r)=>a+r.sisa,0);
+ const ids=new Set(pr.map(r=>r.no)),fut=allInv().filter(i=>i.status!=='Lunas'&&!ids.has(i.no)).reduce((a,i)=>a+Math.max(0,invTotal(i)-(i.paid||0)),0);
+ return {kas,piu,telat,fut,tot:kas+piu,nk:KAS.filter(k=>!k.arsip).length,np:pr.length}}
+{const _dKP=VIEWS.dashboard;VIEWS.dashboard=()=>{const h=_dKP(),P=posKP();
+ const card=`<div class="card" style="margin-bottom:16px"><h2>Posisi kas + piutang <small>per ${tg(today)}</small></h2>
+  <div class="grid g4" style="margin:0">
+   <div class="kpi" style="padding:0"><span class="l">Total kas & bank</span><span class="v">${rp(P.kas)}</span><span class="d">${P.nk} kas · <a href="#arus-kas">lihat arus kas</a></span></div>
+   <div class="kpi" style="padding:0"><span class="l">Piutang (belum dibayar)</span><span class="v">${rp(P.piu)}</span><span class="d">${P.np} tagihan${P.telat?` · <span class="out">${rp(P.telat)} lewat jatuh tempo</span>`:''} · <a href="#piutang">lihat piutang</a></span></div>
+   <div class="kpi" style="padding:0;grid-column:span 2"><span class="l">Kas + piutang</span><span class="v in" style="font-size:30px">${rp(P.tot)}</span><span class="d">uang yang sudah ada ditambah tagihan yang akan masuk${P.fut?` · belum termasuk tagihan peserta batch yang akan datang ${rp(P.fut)}`:''}</span></div>
+  </div></div>`;
+ return card+h}}
+
 boot();
